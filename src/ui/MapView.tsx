@@ -5,7 +5,7 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import type { LatLng } from "../lib/geo.ts";
 
 export type MapMarker = { id: string; lat: number; lng: number; label: string; short: string };
-export type MapHandle = { recenter: () => void; focus: (id: string) => void };
+export type MapHandle = { recenter: () => void; focus: (id: string) => void; resetPin: () => void; movePin: (point: LatLng) => void };
 
 function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
@@ -16,6 +16,8 @@ export function MapView({
   markers,
   selectedId = null,
   onSelect,
+  onOrigin,
+  onBackground,
   interactive = true,
   zoom = 14,
   fit = false,
@@ -27,6 +29,8 @@ export function MapView({
   markers?: MapMarker[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  onOrigin?: (point: LatLng) => void;
+  onBackground?: () => void;
   interactive?: boolean;
   zoom?: number;
   fit?: boolean;
@@ -40,6 +44,10 @@ export function MapView({
   const meRef = useRef<Marker | null>(null);
   const markerRefs = useRef(new Map<string, Marker>());
   const selectRef = useRef(onSelect);
+  const originRef = useRef(onOrigin);
+  const backgroundRef = useRef(onBackground);
+  originRef.current = onOrigin;
+  backgroundRef.current = onBackground;
   const fitted = useRef(false);
   const initial = useRef({ center, zoom, interactive });
 
@@ -68,6 +76,16 @@ export function MapView({
     }).addTo(map);
     map.attributionControl.setPrefix(false);
     layerRef.current = L.layerGroup().addTo(map);
+    map.on("click", (event) => {
+      const target = event.originalEvent.target as HTMLElement | null;
+      if (target?.closest(".map-pin, .leaflet-marker-icon")) return;
+      if (!originRef.current) {
+        backgroundRef.current?.();
+        return;
+      }
+      meRef.current?.setLatLng(event.latlng);
+      originRef.current({ lat: event.latlng.lat, lng: event.latlng.lng });
+    });
     mapRef.current = map;
     const markersMap = markerRefs.current;
     const observer = new ResizeObserver(() => map.invalidateSize());
@@ -86,11 +104,47 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const icon = L.divIcon({ className: "", html: '<span class="map-me"></span>', iconSize: [18, 18], iconAnchor: [9, 9] });
-    if (meRef.current) meRef.current.setLatLng([center.lat, center.lng]);
-    else meRef.current = L.marker([center.lat, center.lng], { icon, interactive: false, keyboard: false, zIndexOffset: -100 }).addTo(map);
-    if (!fit) map.setView([center.lat, center.lng], map.getZoom(), { animate: false });
+    const placing = Boolean(originRef.current);
+    const icon = L.divIcon({
+      className: "",
+      html: `<span class="${placing ? "map-origin" : "map-me"}"></span>`,
+      iconSize: placing ? [32, 42] : [18, 18],
+      iconAnchor: placing ? [16, 42] : [9, 9],
+    });
+    const next = L.latLng(center.lat, center.lng);
+    if (meRef.current) {
+      const previous = meRef.current.getLatLng();
+      meRef.current.setLatLng(next);
+      if (previous.distanceTo(next) > 80) map.flyTo(next, Math.max(map.getZoom(), 14), { duration: 0.6 });
+    } else {
+      const marker = L.marker(next, {
+        icon,
+        draggable: true,
+        interactive: true,
+        keyboard: false,
+        zIndexOffset: 2000,
+        title: "Arraste o pino para escolher o lugar",
+      }).addTo(map);
+      if (!placing) marker.dragging?.disable();
+      marker.on("dragend", () => {
+        if (!originRef.current) {
+          marker.setLatLng(next);
+          return;
+        }
+        const point = marker.getLatLng();
+        originRef.current({ lat: point.lat, lng: point.lng });
+      });
+      meRef.current = marker;
+    }
+    if (!fit) map.setView(next, map.getZoom(), { animate: false });
   }, [center.lat, center.lng, fit]);
+
+  useEffect(() => {
+    const marker = meRef.current;
+    if (!marker) return;
+    if (onOrigin) marker.dragging?.enable();
+    else marker.dragging?.disable();
+  }, [onOrigin]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -112,7 +166,7 @@ export function MapView({
     }
     if (fit && !fitted.current && markers.length > 0) {
       const points: [number, number][] = [[center.lat, center.lng], ...markers.map((m): [number, number] => [m.lat, m.lng])];
-      map.fitBounds(L.latLngBounds(points), { paddingTopLeft: [40, 120], paddingBottomRight: [40, 260], maxZoom: 15 });
+      map.fitBounds(L.latLngBounds(points), { paddingTopLeft: [40, 80], paddingBottomRight: [40, 80], maxZoom: 15 });
       fitted.current = true;
     }
   }, [markers, selectedId, fit, center.lat, center.lng]);
@@ -121,7 +175,15 @@ export function MapView({
     ref,
     () => ({
       recenter: () => {
+        meRef.current?.setLatLng([center.lat, center.lng]);
         mapRef.current?.flyTo([center.lat, center.lng], 14, { duration: 0.6 });
+      },
+      resetPin: () => {
+        meRef.current?.setLatLng([center.lat, center.lng]);
+      },
+      movePin: (point: LatLng) => {
+        meRef.current?.setLatLng([point.lat, point.lng]);
+        mapRef.current?.flyTo([point.lat, point.lng], 15, { duration: 0.5 });
       },
       focus: (id: string) => {
         const map = mapRef.current;

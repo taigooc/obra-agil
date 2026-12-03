@@ -511,7 +511,7 @@ export function SearchField({
         event.preventDefault();
         onSubmit?.();
       }}
-      className="flex h-11 items-center gap-2 rounded-full bg-card px-4 elev-1 focus-within:ring-2 focus-within:ring-primary"
+      className="flex h-11 items-center gap-2 rounded-full bg-card px-4 elev-1 focus-within:ring-2 focus-within:ring-primary lg:h-9"
     >
       <Search className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
@@ -593,8 +593,8 @@ export function Img({ src, alt, className = "" }: { src: string; alt: string; cl
 
 export function SectionHeader({ title, action }: { title: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="mt-8 mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="type-title3">{title}</h2>
+    <div className="mt-8 mb-3 flex items-baseline justify-between gap-3 lg:mt-4 lg:mb-2">
+      <h2 className="type-title3 lg:text-[15px] lg:leading-5">{title}</h2>
       {action ? (
         <button type="button" onClick={action.onClick} className="cursor-pointer rounded-md type-body text-primary focus-visible:outline-2 focus-visible:outline-primary">
           {action.label}

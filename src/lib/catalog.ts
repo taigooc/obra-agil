@@ -162,8 +162,37 @@ export const categories: { id: CategoryId; label: string; image: string }[] = [
   { id: "limpeza", label: "Limpeza", image: img("lavadora") },
 ];
 
-export function categoryLabel(id: CategoryId) {
-  return categories.find((c) => c.id === id)?.label ?? "Equipamentos";
+export type Department = { id: string; label: string; image: string; categories: string[] };
+
+export const departments: Department[] = [
+  { id: "construcao", label: "Construção", image: img("betoneira"), categories: ["concreto", "andaimes", "ferramentas", "compactacao", "escavacao", "elevacao", "pintura", "sinalizacao", "obra-apoio", "medicao", "hidraulica", "eletrica", "marcenaria", "serralheria", "solda", "pedreiros", "pintores", "encanadores", "eletricistas", "marceneiros", "serralheiros", "gesso", "telhados", "impermeabilizacao", "marido-de-aluguel", "montagem", "limpeza-pos-obra", "vidracaria"] },
+  { id: "casa", label: "Casa e móveis", image: "/img/biz/loja.webp", categories: ["moveis", "decoracao", "eletrodomesticos", "assistencia-eletro"] },
+  { id: "festas", label: "Festas", image: "/img/biz/loja.webp", categories: ["festas", "brinquedos", "musica-evento", "eventos", "dj", "animacao"] },
+  { id: "moda", label: "Moda e beleza", image: "/img/biz/loja.webp", categories: ["vestidos", "barbearia", "estetica", "maquinas-costura", "barbeiros", "cabeleireiros", "manicure", "maquiadores", "costura", "sapateiros"] },
+  { id: "foto", label: "Foto e vídeo", image: "/img/biz/loja.webp", categories: ["cameras", "equipamentos-filmagem", "drones", "foto-estudio", "fotografos", "filmagem", "fotografia-produto"] },
+  { id: "musica", label: "Música", image: "/img/biz/loja.webp", categories: ["instrumentos", "som", "audio", "musicos", "aulas-musica"] },
+  { id: "eletronicos", label: "Eletrônicos", image: "/img/biz/galpao.webp", categories: ["games", "informatica-equipamentos", "informatica", "celulares", "instalacao-tv", "desenvolvimento"] },
+  { id: "veiculos", label: "Veículos", image: "/img/biz/patio.webp", categories: ["veiculos", "motos", "mecanicos", "borracharia", "lava-jato", "funilaria", "ar-automotivo", "guincho"] },
+  { id: "fretes", label: "Fretes", image: "/img/biz/patio.webp", categories: ["caminhoes", "trailers", "fretes", "mudancas", "entregas", "motoristas"] },
+  { id: "esporte", label: "Esporte", image: "/img/biz/patio.webp", categories: ["esporte", "bicicletas", "camping", "nautico", "personal"] },
+  { id: "bebes", label: "Bebês", image: "/img/biz/loja.webp", categories: ["bebe", "cuidadores"] },
+  { id: "jardim", label: "Jardim", image: "/img/biz/patio.webp", categories: ["jardim", "agricola", "ferramentas-jardim", "jardineiros", "mudanca-plantas", "piscinas", "controle-pragas-jardim"] },
+  { id: "saude", label: "Saúde", image: "/img/eq/hospitalar.webp", categories: ["equipamentos-hospitalares", "mobilidade", "enfermagem-domicilio", "saude", "nutricao", "psicologia"] },
+  { id: "pets", label: "Pets", image: "/img/biz/loja.webp", categories: ["pets", "adestramento", "veterinarios"] },
+  { id: "clima", label: "Climatização", image: img("gerador"), categories: ["climatizacao", "ar-condicionado"] },
+  { id: "cozinha", label: "Cozinha", image: "/img/biz/loja.webp", categories: ["cozinha-profissional", "cozinha", "buffet", "confeitaria"] },
+  { id: "aulas", label: "Aulas", image: "/img/biz/loja.webp", categories: ["aulas", "idiomas", "design", "marketing", "redacao", "social-media", "advocacia", "contabilidade", "consultoria"] },
+  { id: "limpeza-geral", label: "Limpeza", image: img("lavadora"), categories: ["limpeza", "diaristas", "limpeza-profissional", "dedetizacao"] },
+  { id: "seguranca", label: "Segurança", image: "/img/biz/galpao.webp", categories: ["seguranca"] },
+  { id: "energia-dept", label: "Energia", image: img("gerador"), categories: ["energia", "energia-solar"] },
+];
+
+export function departmentOf(id: string | undefined) {
+  return departments.find((department) => department.id === id);
+}
+
+export function categoryLabel(id: string) {
+  return departmentOf(id)?.label ?? categories.find((c) => c.id === id)?.label ?? "Buscar";
 }
 
 export const coverFor: Record<CategoryId, string> = {

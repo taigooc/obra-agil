@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
-import { categories, categoryLabel, type CategoryId } from "../../lib/catalog.ts";
+import { categoryLabel, departmentOf, departments } from "../../lib/catalog.ts";
 import { useNav } from "../../lib/nav.tsx";
 import { actions, originOf, useDB, useMe, type Listing } from "../../lib/store.ts";
-import { ListingRow, ItemCard } from "../../ui/cards.tsx";
+import { ListingRow } from "../../ui/cards.tsx";
 import { Button, Chip, EmptyState, Group, SearchField, Segmented } from "../../ui/controls.tsx";
+import { CategoryRail, FilterBlock, MarketColumns, ProductGrid, StoreStrip } from "../../ui/market.tsx";
 import { Page } from "../../ui/Page.tsx";
 
 type Sort = "near" | "price" | "rating";
 
-export function SearchScreen({ category }: { category?: CategoryId }) {
+export function SearchScreen({ category, query: initialQuery = "" }: { category?: string; query?: string }) {
   const db = useDB();
   const me = useMe();
   const nav = useNav();
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<CategoryId | "all">(category ?? "all");
+  const department = departmentOf(category);
+  const [query, setQuery] = useState(initialQuery);
+  const [selected, setSelected] = useState<string>(department ? department.id : "all");
+  const [exact, setExact] = useState<string | undefined>(department || !category ? undefined : category);
   const [sort, setSort] = useState<Sort>("near");
   const [kind, setKind] = useState<"all" | "product" | "service">("all");
   const [results, setResults] = useState<Listing[] | null>(null);
@@ -26,7 +29,18 @@ export function SearchScreen({ category }: { category?: CategoryId }) {
     const timer = window.setTimeout(
       async () => {
         try {
-          const found = await actions.search(origin, { q: query, category: selected === "all" ? undefined : selected, kind: kind === "all" ? undefined : kind, sort }, controller.signal);
+          const group = departmentOf(selected);
+          const found = await actions.search(
+            origin,
+            {
+              q: query,
+              category: group ? undefined : exact,
+              categories: group?.categories,
+              kind: kind === "all" ? undefined : kind,
+              sort,
+            },
+            controller.signal,
+          );
           if (controller.signal.aborted) return;
           setResults(found.sort((a, b) => Number(b.item.available) - Number(a.item.available)));
           setFailed(false);
@@ -40,16 +54,106 @@ export function SearchScreen({ category }: { category?: CategoryId }) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [query, selected, sort, kind, origin.lat, origin.lng, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query, selected, exact, sort, kind, origin.lat, origin.lng, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const browsing = !query.trim() && selected === "all";
-  const title = category ? categoryLabel(category) : "Buscar";
+  const browsing = !query.trim() && selected === "all" && !exact;
+  const title = departmentOf(selected)?.label ?? (exact ? categoryLabel(exact) : "Resultados");
   const remember = () => {
     if (query.trim()) void actions.addRecent(query).catch(() => {});
   };
 
+  const openItem = (id: string) => {
+    remember();
+    nav.push("item", { id });
+  };
+
   return (
-    <Page title={title}>
+    <Page title={title} desktopHeader={false}>
+      <MarketColumns
+        rail={
+          <CategoryRail
+            selected={selected}
+            onSelect={(id) => {
+              setSelected(id);
+              setExact(undefined);
+              if (id === "all") setKind("all");
+            }}
+          >
+            <FilterBlock title="Tipo">
+              {(
+                [
+                  ["all", "Tudo"],
+                  ["product", "Aluguel"],
+                  ["service", "Serviços"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setKind(value)}
+                  className={`block w-full cursor-pointer py-[3px] text-left hover:text-primary ${kind === value ? "font-semibold text-primary" : ""}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </FilterBlock>
+            <FilterBlock title="Ordenar">
+              {(
+                [
+                  ["near", "Mais perto"],
+                  ["price", "Menor preço"],
+                  ["rating", "Avaliação"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setSort(value)}
+                  className={`block w-full cursor-pointer py-[3px] text-left hover:text-primary ${sort === value ? "font-semibold text-primary" : ""}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </FilterBlock>
+          </CategoryRail>
+        }
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="text-[20px] leading-6 font-bold tracking-[-0.02em]">{title}</h1>
+          <p className="text-[12px] text-muted-foreground">
+            {results ? `${results.length} ${results.length === 1 ? "resultado" : "resultados"}` : "Buscando"} · {origin.label}
+          </p>
+        </div>
+        <form
+          className="mt-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            remember();
+          }}
+        >
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar nesta categoria"
+            className="h-8 w-full rounded-md border border-black/10 bg-white px-3 text-[13px] outline-none focus:border-primary"
+          />
+        </form>
+        {results?.length ? <div className="mt-3"><StoreStrip businesses={results.map((listing) => listing.business)} onOpen={(id) => nav.push("business", { id })} /></div> : null}
+        {failed ? (
+          <p className="mt-6 text-[13px] text-muted-foreground">Não deu para buscar. Tente de novo.</p>
+        ) : results === null ? (
+          <div className="mt-3 grid grid-cols-4 gap-3" aria-label="Buscando">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="aspect-[3/4] rounded-lg shimmer" />
+            ))}
+          </div>
+        ) : results.length ? (
+          <ProductGrid listings={results} onOpen={openItem} />
+        ) : (
+          <p className="mt-6 text-[13px] text-muted-foreground">Nenhum anúncio com esses filtros.</p>
+        )}
+      </MarketColumns>
+      <div className="lg:hidden">
       <SearchField value={query} onChange={setQuery} placeholder="Betoneira, encanador, vestido…" autoFocus={!category} onSubmit={remember} />
       <Segmented
         className="mt-3"
@@ -64,11 +168,11 @@ export function SearchScreen({ category }: { category?: CategoryId }) {
       />
 
       <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
-        <Chip selected={selected === "all"} onClick={() => setSelected("all")}>
+        <Chip selected={selected === "all" && !exact} onClick={() => { setSelected("all"); setExact(undefined); setKind("all"); }}>
           Tudo
         </Chip>
-        {categories.map((c) => (
-          <Chip key={c.id} selected={selected === c.id} onClick={() => setSelected(c.id)}>
+        {departments.map((c) => (
+          <Chip key={c.id} selected={selected === c.id} onClick={() => { setSelected(c.id); setExact(undefined); }}>
             {c.label}
           </Chip>
         ))}
@@ -123,7 +227,7 @@ export function SearchScreen({ category }: { category?: CategoryId }) {
         </div>
       ) : results.length ? (
         <>
-          <Group className="mt-4 lg:hidden" footer={`${results.length} ${results.length === 1 ? "resultado" : "resultados"} perto de ${origin.label}`}>
+          <Group className="mt-4" footer={`${results.length} ${results.length === 1 ? "resultado" : "resultados"} perto de ${origin.label}`}>
             {results.map((l) => (
               <ListingRow
                 key={l.item.id}
@@ -137,25 +241,11 @@ export function SearchScreen({ category }: { category?: CategoryId }) {
               />
             ))}
           </Group>
-          <div className="mt-4 hidden lg:grid lg:grid-cols-3 lg:gap-4 xl:grid-cols-4 2xl:grid-cols-5">
-            {results.map((l) => (
-              <ItemCard
-                key={l.item.id}
-                listing={l}
-                onClick={() => {
-                  remember();
-                  nav.push("item", { id: l.item.id });
-                }}
-              />
-            ))}
-          </div>
-          <p className="mt-3 hidden px-1 type-footnote text-muted-foreground lg:block">
-            {results.length} {results.length === 1 ? "resultado" : "resultados"} perto de {origin.label}
-          </p>
         </>
       ) : (
-        <EmptyState mood="think" title="Não achei nada" text={browsing ? "Ainda não há equipamentos perto desse endereço." : "Tente outro nome ou escolha outra categoria."} />
+        <EmptyState mood="think" title="Não achei nada" text={browsing ? "Ainda não há anúncios perto desse endereço." : "Tente outro nome, outro tipo ou outra categoria."} />
       )}
+      </div>
     </Page>
   );
 }

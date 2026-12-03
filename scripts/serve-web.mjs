@@ -1,5 +1,5 @@
-// One frontend service, two sites. The apex and www serve the public site.
-// app.obiagil.com.br serves the product and proxies /api so the session stays first-party.
+// The public hosts serve the marketplace and proxy /api so the session stays first-party.
+// A marketing site is served only for hosts listed in MARKETING_HOSTS.
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -12,7 +12,7 @@ const distRoot = join(import.meta.dirname, "..", "dist");
 const publicRoot = join(import.meta.dirname, "..", "public");
 const siteRoot = join(import.meta.dirname, "..", "site");
 const marketingHosts = new Set(
-  (process.env.MARKETING_HOSTS ?? "obiagil.com.br,www.obiagil.com.br")
+  (process.env.MARKETING_HOSTS ?? "")
     .split(",")
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean),

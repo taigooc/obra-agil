@@ -100,6 +100,11 @@ export const exploreRoutes = [
     query: Point.extend({
       q: z.string().trim().max(60).optional().describe("Texto livre, como betoneira ou andaime."),
       category: Category.optional(),
+      categories: z
+        .string()
+        .max(2000)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/)
+        .optional(),
       kind: z.enum(["product", "service"]).optional(),
       sort: z.enum(["near", "price", "rating"]).default("near"),
     }),
@@ -123,12 +128,13 @@ export const exploreRoutes = [
            from items i join near on near.id = i.business_id
           where i.deleted_at is null
             and ($4::text is null or i.category = $4)
+            and ($7::text[] is null or i.category = any($7::text[]))
             and ($5::text is null or i.search like '%' || $5 || '%'
                  or translate(lower(near.name), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') like '%' || $5 || '%')
             and ($6::text is null or i.kind = $6)
           order by i.available desc, ${order}
           limit 100`,
-        [query.lat, query.lng, query.radiusKm, query.category ?? null, term, query.kind ?? null],
+        [query.lat, query.lng, query.radiusKm, query.category ?? null, term, query.kind ?? null, query.categories?.split(",") ?? null],
       );
       const ids = [...new Set(rows.map((row) => row.b_id))];
       const businesses = ids.length

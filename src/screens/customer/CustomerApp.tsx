@@ -1,5 +1,4 @@
 import { Compass, CreditCard, Map as MapIcon, Package } from "lucide-react";
-import type { CategoryId } from "../../lib/catalog.ts";
 import { Shell, type Route } from "../../lib/nav.tsx";
 import { activeStatuses, ordersOf, useDB } from "../../lib/store.ts";
 import type { TabDef } from "../../ui/TabBar.tsx";
@@ -10,6 +9,7 @@ import { BusinessScreen } from "./BusinessScreen.tsx";
 import { CartScreen } from "./Cart.tsx";
 import { Explore } from "./Explore.tsx";
 import { ItemScreen } from "./ItemScreen.tsx";
+import { LocationMap } from "./LocationMap.tsx";
 import { MapTab } from "./MapTab.tsx";
 import { OrdersScreen } from "./Orders.tsx";
 import { SearchScreen } from "./Search.tsx";
@@ -22,12 +22,14 @@ function render(route: Route) {
       return <Explore />;
     case "map":
       return <MapTab />;
+    case "location":
+      return <LocationMap />;
     case "orders":
       return <OrdersScreen />;
     case "wallet":
       return <WalletScreen />;
     case "search":
-      return <SearchScreen category={route.params.category as CategoryId | undefined} />;
+      return <SearchScreen category={route.params.category} query={route.params.q} />;
     case "cart":
       return <CartScreen />;
     case "business":
@@ -58,10 +60,10 @@ export function CustomerApp() {
     .reduce((total, order) => total + order.unread, 0);
 
   const tabs: TabDef[] = [
-    { id: "explore", label: "Explorar", icon: Compass },
-    { id: "map", label: "Mapa", icon: MapIcon },
-    { id: "orders", label: "Pedidos", icon: Package, badge: unread || undefined },
-    { id: "wallet", label: "Carteira", icon: CreditCard },
+    { id: "explore", label: "Início", icon: Compass, brand: true },
+    { id: "map", label: "Mapa", icon: MapIcon, nav: false },
+    { id: "orders", label: "Pedidos", icon: Package, badge: unread || undefined, auth: true },
+    { id: "wallet", label: "Carteira", icon: CreditCard, auth: true },
   ];
 
   return <Shell layout="market" tabs={tabs} render={render} hideTabBar={(route) => route.name === "item" || route.name === "chat"} />;

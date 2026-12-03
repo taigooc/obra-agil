@@ -4,6 +4,7 @@ import { ApiError, errorMessage } from "../../lib/api.ts";
 import { addDays, brl, brlShort, dateLabel, dayChip, formatCpf, isoDay, isValidCpf, isValidEmail, plural } from "../../lib/format.ts";
 import { directionsUrl, distanceKm, formatKm, type Address } from "../../lib/geo.ts";
 import { cardErrorMessage, useMercadoPago } from "../../lib/mercadopago.ts";
+import { useDesktop } from "../../lib/desktop.ts";
 import { useNav } from "../../lib/nav.tsx";
 import { actions, businessOf, isFavorite, isGuest, itemOf, originOf, useDB, useMe, useRequest, type PlaceOrderInput } from "../../lib/store.ts";
 import { toast } from "../../lib/toast.ts";
@@ -361,6 +362,7 @@ function Selected() {
 }
 
 export function ItemScreen({ id }: { id: string }) {
+  const desktop = useDesktop();
   const db = useDB();
   const me = useMe();
   const nav = useNav();
@@ -411,12 +413,42 @@ export function ItemScreen({ id }: { id: string }) {
           ? { title: "Falta confirmar", message: "Autorize o saldo no Mercado Pago para a loja receber o pedido.", label: "Concluir pagamento" }
           : { title: "Pix gerado!", message: "Pague em até 30 minutos. O pedido vai para a loja assim que o pagamento cair.", label: "Pagar com Pix" };
 
+  const rent = () => {
+    if (isGuest(me)) {
+      sessionStorage.setItem("obra-checkout", item.id);
+      actions.askAuth();
+      return;
+    }
+    if (item.kind === "service") {
+      setAsking(true);
+      return;
+    }
+    setCheckout(true);
+  };
+  const addBag = () => {
+    actions.addToCart({
+      itemId: item.id,
+      name: item.name,
+      image: item.image,
+      price: item.price,
+      deposit: item.deposit,
+      kind: item.kind,
+      businessName: business.name,
+      start,
+      days,
+      mode: effectiveMode,
+    });
+    toast("Na sacola");
+    nav.push("cart");
+  };
+
   return (
     <Page
       title={item.name}
+      desktopHeader={false}
       hero={
-        <div className="bg-card lg:bg-background lg:px-8 lg:pt-2">
-          <Img src={item.image} alt={item.name} className="aspect-square w-full lg:mx-auto lg:aspect-[16/10] lg:max-h-[520px] lg:max-w-5xl lg:rounded-[28px] lg:object-cover" />
+        <div className="bg-card lg:hidden">
+          <Img src={item.image} alt={item.name} className="aspect-square w-full" />
         </div>
       }
       actions={
@@ -431,8 +463,8 @@ export function ItemScreen({ id }: { id: string }) {
           </GlassButton>
         </>
       }
-      bottomBar={
-        <div className="glass flex items-center gap-3 rounded-full p-2 pl-5 lg:mx-auto lg:max-w-3xl">
+      bottomBar={desktop ? undefined : (
+        <div className="glass flex items-center gap-3 rounded-full p-2 pl-5">
           <div className="min-w-0 flex-1">
             <p className="type-headline tabular-nums">{item.kind === "service" ? brl(item.price) : brl(price.total)}</p>
             <p className="truncate type-footnote text-muted-foreground">
@@ -443,45 +475,19 @@ export function ItemScreen({ id }: { id: string }) {
             size="md"
             variant="tinted"
             disabled={!item.available || preview}
-            onClick={() => {
-              actions.addToCart({
-                itemId: item.id,
-                name: item.name,
-                image: item.image,
-                price: item.price,
-                deposit: item.deposit,
-                kind: item.kind,
-                businessName: business.name,
-                start,
-                days,
-                mode: effectiveMode,
-              });
-              toast("Na sacola");
-              nav.push("cart");
-            }}
+            onClick={addBag}
           >
             Sacola
           </Button>
           <Button
             size="md"
             disabled={!item.available || preview}
-            onClick={() => {
-              if (isGuest(me)) {
-                sessionStorage.setItem("obra-checkout", item.id);
-                actions.askAuth();
-                return;
-              }
-              if (item.kind === "service") {
-                setAsking(true);
-                return;
-              }
-              setCheckout(true);
-            }}
+            onClick={rent}
           >
             {preview ? "Visualização" : !item.available ? "Indisponível" : item.kind === "service" ? "Pedir orçamento" : "Alugar"}
           </Button>
         </div>
-      }
+      )}
     >
       <Sheet
         open={asking}
@@ -513,11 +519,96 @@ export function ItemScreen({ id }: { id: string }) {
           className="min-h-28 w-full resize-none bg-transparent type-body outline-none"
         />
       </Sheet>
-      <div className="relative -mx-4 -mt-8 rounded-t-[34px] bg-background px-4 pt-6">
+      <div className="hidden lg:grid lg:grid-cols-[minmax(280px,440px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pt-4">
+        <Img src={item.image} alt={item.name} className="aspect-square rounded-lg border border-black/8" />
+        <div>
+          <h1 className="text-[22px] leading-7 font-bold tracking-[-0.02em]">{item.name}</h1>
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className="text-[26px] leading-8 font-bold text-primary">{brlShort(item.price)}</span>
+            <span className="text-[13px] text-muted-foreground">
+              {item.kind === "service" ? "serviço" : `por dia${item.deposit ? ` · caução ${brlShort(item.deposit)}` : ""}`}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => nav.push("business", { id: business.id })}
+            className="mt-3 flex cursor-pointer items-center gap-2 text-left"
+          >
+            <BizLogo business={business} size={28} />
+            <span className="text-[13px] font-semibold">{business.name}</span>
+            <Rating value={business.rating} count={business.reviewCount} />
+          </button>
+          {item.specs.length ? (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {item.specs.map((spec) => (
+                <span key={spec} className="rounded-md border border-black/8 bg-white px-2 py-1 text-[12px] font-medium">
+                  {spec}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {item.description ? <p className="mt-3 max-w-xl text-[13px] leading-5 text-muted-foreground">{item.description}</p> : null}
+          {item.kind === "service" ? null : (
+            <div className="mt-4 max-w-xl rounded-lg border border-black/8 bg-white p-3">
+              <p className="text-[12px] font-semibold text-muted-foreground">Início</p>
+              <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Data de início">
+                {dates.map((date) => {
+                  const chip = dayChip(date);
+                  const selected = date === start;
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setStart(date)}
+                      className={`h-8 cursor-pointer rounded-md px-2 text-[12px] font-semibold ${selected ? "bg-primary text-primary-foreground" : "bg-[#f4f4f5]"}`}
+                    >
+                      {chip.top} {chip.bottom}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-[13px]">Duração · {plural(days, "dia", "dias")}</span>
+                <Stepper value={days} onChange={setDays} min={1} max={30} label="dias de aluguel" />
+              </div>
+              <div className="mt-3">
+                <Segmented
+                  label="Como receber"
+                  value={effectiveMode}
+                  onChange={(next) => {
+                    if (next === "delivery" && !canDeliver) {
+                      toast(`Fora da área de entrega da loja (${business.radiusKm} km)`, "info");
+                      return;
+                    }
+                    setMode(next);
+                  }}
+                  options={[
+                    { value: "delivery", label: canDeliver ? `Entrega ${brlShort(business.deliveryFee)}` : "Sem entrega" },
+                    { value: "pickup", label: "Retirar na loja" },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
+          <div className="mt-4 flex gap-2">
+            <Button size="md" variant="tinted" disabled={!item.available || preview} onClick={addBag}>
+              Sacola
+            </Button>
+            <Button size="md" disabled={!item.available || preview} onClick={rent}>
+              {preview ? "Visualização" : !item.available ? "Indisponível" : item.kind === "service" ? "Pedir orçamento" : "Alugar"}
+            </Button>
+          </div>
+        </div>
+      </div>
+      <div className="relative -mx-4 -mt-8 rounded-t-[34px] bg-background px-4 pt-6 lg:hidden">
         <h1 className="type-title1">{item.name}</h1>
         <p className="mt-1.5 flex items-baseline gap-2">
           <span className="type-title2">{brlShort(item.price)}</span>
-          <span className="type-subhead text-muted-foreground">por dia{item.deposit ? ` · caução ${brlShort(item.deposit)}` : ""}</span>
+          <span className="type-subhead text-muted-foreground">
+            {item.kind === "service" ? "serviço" : `por dia${item.deposit ? ` · caução ${brlShort(item.deposit)}` : ""}`}
+          </span>
         </p>
         {!item.available ? (
           <p className="mt-3 rounded-[16px] bg-destructive/10 px-3 py-2 type-subhead font-semibold text-destructive">Indisponível no momento</p>

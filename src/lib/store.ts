@@ -691,10 +691,11 @@ export const actions = {
     set({ nearby: { key: nearbyKey(origin), businesses: data.businesses.map((b) => b.id), items: data.items.map((i) => i.id) } });
   },
 
-  async search(origin: LatLng, params: { q?: string; category?: CategoryId; kind?: "product" | "service"; sort: "near" | "price" | "rating" }, signal?: AbortSignal) {
+  async search(origin: LatLng, params: { q?: string; category?: string; categories?: string[]; kind?: "product" | "service"; sort: "near" | "price" | "rating" }, signal?: AbortSignal) {
     const query = new URLSearchParams({ lat: String(origin.lat), lng: String(origin.lng), sort: params.sort });
     if (params.q?.trim()) query.set("q", params.q.trim());
-    if (params.category) query.set("category", params.category);
+    if (params.categories?.length) query.set("categories", params.categories.join(","));
+    else if (params.category) query.set("category", params.category);
     if (params.kind) query.set("kind", params.kind);
     const data = await api.get<{ results: { item: Item; business: Business }[] }>(`/search?${query}`);
     if (signal?.aborted) return [];

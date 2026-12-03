@@ -29,8 +29,10 @@ export function Page({ title, actions, hero, largeTitle = true, bottomBar, child
 
   const isRoot = depth === 0;
   const back = onBack ?? (isRoot || !nav ? undefined : nav.pop);
+  const showBack = Boolean(back) && !desktop;
+  const headerHidden = desktop && (!desktopHeader || (Boolean(back) && !actions));
   const overlay = !desktop && (isRoot || Boolean(hero));
-  const barHeight = desktop ? 60 : isRoot && !hero ? 64 : 56;
+  const barHeight = headerHidden ? 0 : desktop ? 44 : isRoot && !hero ? 64 : 56;
   const showLarge = largeTitle && !hero && !desktop;
 
   useEffect(() => {
@@ -58,8 +60,7 @@ export function Page({ title, actions, hero, largeTitle = true, bottomBar, child
     return () => window.removeEventListener("obra:top", toTop);
   }, [active, isRoot, scroller]);
 
-  const hideDesktopHeader = desktop && !desktopHeader && !back;
-  const inlineTitleVisible = desktop || collapsed || (!showLarge && !hero);
+  const inlineTitleVisible = !headerHidden && (desktop ? !back : collapsed || (!showLarge && !hero));
   const bottomSpace = bottomBar ? 120 : tabBar ? 112 : 40;
 
   return (
@@ -70,12 +71,12 @@ export function Page({ title, actions, hero, largeTitle = true, bottomBar, child
     >
       <header
         ref={headerRef}
-        className={`pointer-events-none sticky top-0 z-30 ${hideDesktopHeader ? "hidden" : ""}`}
+        className={`pointer-events-none sticky top-0 z-30 ${headerHidden ? "hidden" : ""}`}
         style={{ height: `calc(var(--safe-top) + ${barHeight}px)`, marginBottom: overlay ? `calc(-1 * (var(--safe-top) + ${barHeight}px))` : undefined }}
       >
         <div aria-hidden="true" className="nav-edge transition-opacity duration-300" style={{ opacity: collapsed || !overlay ? 1 : 0 }} />
         <div className="relative flex h-full items-center gap-2 px-3 lg:px-6" style={{ paddingTop: "var(--safe-top)" }}>
-          {back ? (
+          {showBack ? (
             <span className="pointer-events-auto">
               <GlassButton label="Voltar" onClick={back}>
                 <ChevronLeft strokeWidth={2.4} aria-hidden="true" />
@@ -86,10 +87,10 @@ export function Page({ title, actions, hero, largeTitle = true, bottomBar, child
             aria-hidden={!inlineTitleVisible}
             className={`pointer-events-none absolute max-w-[56%] truncate transition-[opacity,translate] duration-300 ${
               desktop && !back
-                ? "left-8 translate-x-0 text-[28px] leading-8 font-bold tracking-[-0.03em]"
+                ? "left-8 translate-x-0 text-[18px] leading-6 font-bold tracking-[-0.03em]"
                 : "left-1/2 -translate-x-1/2 type-headline"
             } ${inlineTitleVisible ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}
-            style={{ top: `calc(var(--safe-top) + ${barHeight / 2 - (desktop && !back ? 16 : 11)}px)` }}
+            style={{ top: `calc(var(--safe-top) + ${barHeight / 2 - (desktop && !back ? 12 : 11)}px)` }}
           >
             {title}
           </p>

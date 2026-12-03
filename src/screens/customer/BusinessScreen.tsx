@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Clock, Heart, MapPin, Phone, Share, Star, Truck } from "lucide-react";
 import { errorMessage } from "../../lib/api.ts";
+import { categoryLabel } from "../../lib/catalog.ts";
 import { brlShort, formatPhone, plural, timeAgo } from "../../lib/format.ts";
 import { directionsUrl, distanceKm, formatKm } from "../../lib/geo.ts";
 import { isNativeShell, postNative } from "../../lib/native.ts";
 import { useNav } from "../../lib/nav.tsx";
 import { actions, businessOf, getDB, isFavorite, isOpen, originOf, retry, useDB, useMe, useRequest } from "../../lib/store.ts";
 import { toast } from "../../lib/toast.ts";
+import type { Review } from "../../lib/types.ts";
 import { ListingRow } from "../../ui/cards.tsx";
 import { Avatar, BizLogo, Button, EmptyState, GlassButton, Group, Img, Rating, Row, Segmented, Spinner } from "../../ui/controls.tsx";
 import { MapView } from "../../ui/MapView.tsx";
@@ -73,6 +75,9 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
   const me = useMe();
   const nav = useNav();
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [category, setCategory] = useState("all");
+  const [kind, setKind] = useState<"all" | "product" | "service">("all");
+  const [sort, setSort] = useState<"recent" | "price" | "name">("recent");
   const key = `business:${id}`;
   const status = useRequest(key, () => actions.loadBusiness(id));
   const business = businessOf(db, id);
@@ -84,6 +89,15 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
     [db.items, id],
   );
   const reviews = db.reviews[id] ?? [];
+  const itemCategories = [...new Set(items.map((item) => item.category))];
+  const visible = items
+    .filter((item) => category === "all" || item.category === category)
+    .filter((item) => kind === "all" || item.kind === kind)
+    .sort((a, b) => {
+      if (sort === "price") return a.price - b.price;
+      if (sort === "name") return a.name.localeCompare(b.name, "pt-BR");
+      return Number(b.available) - Number(a.available) || b.createdAt - a.createdAt;
+    });
 
   if (!business) return <PageLoading title="Loja" status={status} retryKey={key} />;
 
@@ -95,8 +109,9 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
   return (
     <Page
       title={business.name}
+      desktopHeader={false}
       hero={
-        <div className="relative h-[300px]">
+        <div className="relative h-[300px] lg:hidden">
           <Img src={business.cover} alt={`Foto de ${business.name}`} className="size-full" />
           <div aria-hidden="true" className="scrim-image absolute inset-0" />
         </div>
@@ -114,7 +129,88 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
         </>
       }
     >
-      <div className="relative -mx-4 -mt-10 rounded-t-[34px] bg-background px-4 pt-1">
+      <div className="hidden lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pt-4">
+        <aside className="sticky top-3 text-[13px] leading-5">
+          <div className="flex items-center gap-2">
+            <BizLogo business={business} size={40} />
+            <div className="min-w-0">
+              <p className="truncate font-bold">{business.name}</p>
+              <p className="truncate text-[12px] text-muted-foreground">{own ? "Sua loja" : formatKm(km)}</p>
+            </div>
+          </div>
+          {business.tagline ? <p className="mt-2 text-[12px] text-muted-foreground">{business.tagline}</p> : null}
+          <p className={`mt-2 text-[12px] font-semibold ${open ? "text-success" : "text-destructive"}`}>{open ? `Aberto até ${business.closes}` : `Abre às ${business.opens}`}</p>
+          <div className="mt-3 flex gap-2">
+            {own ? null : (
+              <GlassButton label={saved ? "Remover dos salvos" : "Salvar loja"} pressed={saved} onClick={() => void toggleSaved("business", business.id)}>
+                <Heart className={saved ? "fill-badge text-badge" : ""} aria-hidden="true" />
+              </GlassButton>
+            )}
+            <GlassButton label="Compartilhar" onClick={() => shareLink(business.name)}>
+              <Share aria-hidden="true" />
+            </GlassButton>
+          </div>
+          <div className="mt-4 border-t border-black/8 pt-3">
+            <p className="mb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Anúncios</p>
+            <FilterLink selected={tab === "items" && category === "all"} onClick={() => { setTab("items"); setCategory("all"); }}>Todos ({items.length})</FilterLink>
+            {itemCategories.map((id) => (
+              <FilterLink key={id} selected={tab === "items" && category === id} onClick={() => { setTab("items"); setCategory(id); }}>
+                {categoryLabel(id) === "Buscar" ? id : categoryLabel(id)}
+              </FilterLink>
+            ))}
+          </div>
+          <div className="mt-4 border-t border-black/8 pt-3">
+            <p className="mb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Tipo</p>
+            <FilterLink selected={kind === "all"} onClick={() => { setTab("items"); setKind("all"); }}>Tudo</FilterLink>
+            <FilterLink selected={kind === "product"} onClick={() => { setTab("items"); setKind("product"); }}>Aluguel</FilterLink>
+            <FilterLink selected={kind === "service"} onClick={() => { setTab("items"); setKind("service"); }}>Serviços</FilterLink>
+          </div>
+          <div className="mt-4 border-t border-black/8 pt-3">
+            <FilterLink selected={tab === "about"} onClick={() => setTab("about")}>Sobre a loja</FilterLink>
+            <FilterLink selected={tab === "reviews"} onClick={() => setTab("reviews")}>Avaliações ({business.reviewCount})</FilterLink>
+          </div>
+        </aside>
+        <div className="min-w-0">
+          {tab === "items" ? (
+            <>
+              <div className="flex items-baseline justify-between gap-3">
+                <div>
+                  <h1 className="text-[22px] leading-7 font-bold tracking-[-0.02em]">{business.name}</h1>
+                  <p className="text-[13px] text-muted-foreground">{visible.length} {visible.length === 1 ? "anúncio" : "anúncios"}</p>
+                </div>
+                <label className="text-[12px] text-muted-foreground">
+                  Ordenar por{" "}
+                  <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="ml-1 h-8 rounded-md border border-black/10 bg-white px-2 text-[13px] font-semibold text-foreground">
+                    <option value="recent">Mais recentes</option>
+                    <option value="price">Menor preço</option>
+                    <option value="name">Nome</option>
+                  </select>
+                </label>
+              </div>
+              {visible.length ? (
+                <div className="mt-3 grid grid-cols-3 gap-3 xl:grid-cols-4 2xl:grid-cols-5">
+                  {visible.map((item) => (
+                    <button key={item.id} type="button" onClick={() => nav.push("item", { id: item.id })} className="flex cursor-pointer flex-col overflow-hidden rounded-lg border border-black/8 bg-white text-left hover:border-primary/40">
+                      <Img src={item.image} alt="" className="aspect-square" />
+                      <span className="flex flex-col gap-0.5 p-2">
+                        <span className="text-[16px] leading-5 font-bold text-primary">{brlShort(item.price)}</span>
+                        <span className="text-[11px] text-muted-foreground">{item.kind === "service" ? "serviço" : "por dia"}</span>
+                        <span className="line-clamp-2 min-h-8 text-[13px] leading-4">{item.name}</span>
+                        {item.available ? null : <span className="text-[11px] font-semibold text-destructive">Indisponível</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-6 text-[13px] text-muted-foreground">Nenhum anúncio com esses filtros.</p>
+              )}
+            </>
+          ) : null}
+          {tab === "about" ? <AboutPanel business={business} /> : null}
+          {tab === "reviews" ? <ReviewsPanel business={business} reviews={reviews} /> : null}
+        </div>
+      </div>
+      <div className="relative -mx-4 -mt-10 rounded-t-[34px] bg-background px-4 pt-1 lg:hidden">
         <BizLogo business={business} size={78} className="-mt-10 ring-4 ring-background elev-2" />
         <h1 className="mt-3 type-title1">{business.name}</h1>
         {business.tagline ? <p className="type-subhead text-muted-foreground">{business.tagline}</p> : null}
@@ -132,7 +228,7 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
 
       <Segmented
         label="Seções da loja"
-        className="mt-5"
+        className="mt-5 lg:hidden"
         value={tab}
         onChange={setTab}
         options={[
@@ -144,11 +240,13 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
 
       {tab === "items" ? (
         items.length ? (
-          <Group className="mt-4">
-            {items.map((item) => (
-              <ListingRow key={item.id} item={item} business={business} showBusiness={false} onClick={() => nav.push("item", { id: item.id })} />
-            ))}
-          </Group>
+          <>
+            <Group className="mt-4 lg:hidden">
+              {items.map((item) => (
+                <ListingRow key={item.id} item={item} business={business} showBusiness={false} onClick={() => nav.push("item", { id: item.id })} />
+              ))}
+            </Group>
+          </>
         ) : status === "loading" ? (
           <div className="grid h-40 place-items-center text-muted-foreground">
             <Spinner />
@@ -159,7 +257,7 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
       ) : null}
 
       {tab === "about" ? (
-        <>
+        <div className="lg:hidden">
           {business.about ? <p className="mt-5 rounded-[22px] bg-card p-4 type-body">{business.about}</p> : null}
           <Group>
             <Row icon={MapPin} tone="orange" title={business.address.label} subtitle={business.address.detail} chevron href={directionsUrl(business.address)} />
@@ -170,11 +268,11 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
           <div className="mt-4 h-[180px] overflow-hidden rounded-[22px]">
             <MapView center={business.address} interactive={false} zoom={15} label={`Mapa com ${business.name}`} className="size-full" />
           </div>
-        </>
+        </div>
       ) : null}
 
       {tab === "reviews" ? (
-        <>
+        <div className="lg:hidden">
           <div className="mt-5 flex items-center gap-4 rounded-[22px] bg-card p-4">
             <span className="type-large">{business.rating ? business.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 }) : "–"}</span>
             <span>
@@ -205,8 +303,68 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
           ) : (
             <EmptyState mood="idle" title="Sem avaliações ainda" text="As avaliações aparecem depois do primeiro aluguel." />
           )}
-        </>
+        </div>
       ) : null}
     </Page>
+  );
+}
+
+function FilterLink({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={`block w-full cursor-pointer truncate py-[3px] text-left hover:text-primary ${selected ? "font-semibold text-primary" : ""}`}>
+      {children}
+    </button>
+  );
+}
+
+function AboutPanel({ business }: { business: NonNullable<ReturnType<typeof businessOf>> }) {
+  return (
+    <div>
+      <h1 className="text-[22px] leading-7 font-bold">Sobre {business.name}</h1>
+      {business.about ? <p className="mt-3 max-w-2xl text-[14px] leading-6 text-muted-foreground">{business.about}</p> : null}
+      <Group>
+        <Row icon={MapPin} tone="orange" title={business.address.label} subtitle={business.address.detail} chevron href={directionsUrl(business.address)} />
+        {business.phone ? <Row icon={Phone} tone="green" title={`+55 ${formatPhone(business.phone)}`} href={`tel:+55${business.phone}`} /> : null}
+        <Row icon={Clock} tone="blue" title="Horário" value={business.opens === "00:00" && business.closes === "23:59" ? "24 horas" : `${business.opens} às ${business.closes}`} />
+        <Row icon={Truck} tone="indigo" title="Entrega" value={`Até ${business.radiusKm} km · ${brlShort(business.deliveryFee)}`} />
+      </Group>
+      <div className="mt-4 h-[220px] overflow-hidden rounded-2xl">
+        <MapView center={business.address} interactive={false} zoom={15} label={`Mapa com ${business.name}`} className="size-full" />
+      </div>
+    </div>
+  );
+}
+
+function ReviewsPanel({ business, reviews }: { business: NonNullable<ReturnType<typeof businessOf>>; reviews: Review[] }) {
+  return (
+    <div>
+      <h1 className="text-[22px] leading-7 font-bold">Avaliações</h1>
+      <div className="mt-3 flex items-center gap-4">
+        <span className="text-[32px] font-bold">{business.rating ? business.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 }) : "–"}</span>
+        <span>
+          <Rating value={business.rating} count={business.reviewCount} />
+          <span className="mt-1 block text-[12px] text-muted-foreground">{plural(business.reviewCount, "avaliação", "avaliações")}</span>
+        </span>
+      </div>
+      {reviews.length ? (
+        <div className="mt-4 grid gap-3 xl:grid-cols-2">
+          {reviews.map((review) => (
+            <article key={review.id} className="rounded-xl border border-black/8 bg-white p-3">
+              <div className="flex items-center gap-2">
+                <Avatar name={review.author} src={review.authorPhoto} size={32} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-semibold">{review.author}</p>
+                  <p className="text-[11px] text-muted-foreground">{timeAgo(review.at)}</p>
+                </div>
+                <Rating value={review.stars} />
+              </div>
+              {review.text ? <p className="mt-2 text-[13px] leading-5">{review.text}</p> : null}
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-4 text-[13px] text-muted-foreground">As avaliações aparecem depois do primeiro aluguel.</p>
+      )}
+    </div>
   );
 }

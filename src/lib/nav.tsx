@@ -4,6 +4,7 @@ import { DesktopNav } from "../ui/DesktopNav.tsx";
 import { TabBar, type TabDef } from "../ui/TabBar.tsx";
 import { useDesktop } from "./desktop.ts";
 import { postNative } from "./native.ts";
+import { isGuest, useMe } from "./store.ts";
 
 export type Route = { key: number; name: string; params: Record<string, string> };
 type Params = Record<string, string>;
@@ -129,9 +130,11 @@ export function Shell({
   }, [api, state, tabs]);
 
   const desktop = useDesktop();
+  const guest = isGuest(useMe());
   const activeStack = state.stacks[state.tab];
   const top = activeStack[activeStack.length - 1];
-  const showTabBar = !desktop && !hideTabBar?.(top);
+  const barTabs = tabs.filter((item) => item.nav !== false && (!item.auth || !guest));
+  const showTabBar = !desktop && !hideTabBar?.(top) && barTabs.some((item) => !item.brand);
 
   return (
     <NavContext.Provider value={api}>
@@ -155,7 +158,7 @@ export function Shell({
               );
             }),
           )}
-          {showTabBar ? <TabBar tabs={tabs} active={state.tab} onChange={(id) => api.switchTab(id)} /> : null}
+          {showTabBar ? <TabBar tabs={barTabs} active={state.tab} onChange={(id) => api.switchTab(id)} /> : null}
         </div>
       </div>
     </NavContext.Provider>

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 
-export type TabDef = { id: string; label: string; icon: LucideIcon; badge?: number };
+export type TabDef = { id: string; label: string; icon: LucideIcon; badge?: number; brand?: boolean; auth?: boolean; nav?: false };
 
 type Pill = { left: number; right: number; dir: 1 | -1; animate: boolean };
 
@@ -67,21 +67,27 @@ export function TabBar({ tabs, active, onChange }: { tabs: TabDef[]; active: str
               }}
               type="button"
               aria-current={selected ? "page" : undefined}
-              aria-label={tab.badge ? `${tab.label}, ${tab.badge} novos` : tab.label}
+              aria-label={tab.brand ? "Início" : tab.badge ? `${tab.label}, ${tab.badge} novos` : tab.label}
               className={`relative z-10 flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-[3px] rounded-full transition-[color,transform] duration-200 active:scale-[0.9] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary ${
                 selected ? "text-primary" : "text-foreground"
               }`}
               onClick={() => onChange(tab.id)}
             >
-              <span className="relative">
-                <tab.icon className="size-6" strokeWidth={selected ? 2.3 : 1.8} aria-hidden="true" />
-                {tab.badge ? (
-                  <span className="absolute -top-1.5 -right-3 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 type-caption font-semibold text-white">
-                    {tab.badge > 9 ? "9+" : tab.badge}
+              {tab.brand ? (
+                <img src="/img/logo-mark.png?v=10" alt="" className="size-7 rounded-lg object-cover" />
+              ) : (
+                <>
+                  <span className="relative">
+                    <tab.icon className="size-6" strokeWidth={selected ? 2.3 : 1.8} aria-hidden="true" />
+                    {tab.badge ? (
+                      <span className="absolute -top-1.5 -right-3 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 type-caption font-semibold text-white">
+                        {tab.badge > 9 ? "9+" : tab.badge}
+                      </span>
+                    ) : null}
                   </span>
-                ) : null}
-              </span>
-              <span className="type-tab max-w-full truncate px-1">{tab.label}</span>
+                  <span className="type-tab max-w-full truncate px-1">{tab.label}</span>
+                </>
+              )}
             </button>
           );
         })}

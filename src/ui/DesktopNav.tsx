@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { CircleDollarSign, MapPin, Search, ShoppingBag } from "lucide-react";
+import { CircleDollarSign, Map as MapIcon, MapPin, Search, ShoppingBag } from "lucide-react";
 import { categories } from "../lib/catalog.ts";
 import { firstName } from "../lib/format.ts";
 import { useNav, type Route } from "../lib/nav.tsx";
@@ -32,46 +32,48 @@ export function DesktopNav({
 
   if (!saas) {
     return (
-      <header className="z-40 hidden h-[72px] shrink-0 items-center gap-7 border-b border-black/8 bg-[#fafaf9]/90 px-8 backdrop-blur-md lg:flex">
-        <button type="button" onClick={() => nav.switchTab("explore")} className="flex shrink-0 cursor-pointer items-center gap-2.5">
+      <header className="z-40 hidden h-14 shrink-0 items-center gap-4 border-b border-black/8 bg-[#fafaf9]/90 px-5 backdrop-blur-md lg:flex">
+        <button type="button" onClick={() => nav.switchTab("explore")} className="flex shrink-0 cursor-pointer items-center gap-2.5" aria-label="Início">
           <img src="/img/logo-mark.png?v=10" alt="" className="size-8 rounded-[9px] object-cover" />
           <span className="text-[18px] font-bold tracking-[-0.04em]">Obi Ágil</span>
         </button>
         <nav aria-label="Seções" className="flex items-center gap-5 text-[15px] font-semibold text-[#737373]">
-          {tabs.map((item) => {
-            const selected = !profileOn && route.name !== "finance" && tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={selected ? "page" : undefined}
-                onClick={() => nav.switchTab(item.id)}
-                className={`relative cursor-pointer ${selected ? "text-[#171717]" : "hover:text-[#171717]"}`}
-              >
-                {item.label}
-                {item.badge ? <span className="absolute -top-1 -right-2 size-1.5 rounded-full bg-badge" /> : null}
-              </button>
-            );
-          })}
+          {tabs
+            .filter((item) => item.nav !== false && !item.brand && (!item.auth || !isGuest(me)))
+            .map((item) => {
+              const selected = !profileOn && route.name !== "finance" && tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={selected ? "page" : undefined}
+                  onClick={() => nav.switchTab(item.id)}
+                  className={`relative cursor-pointer ${selected ? "text-[#171717]" : "hover:text-[#171717]"}`}
+                >
+                  {item.label}
+                  {item.badge ? <span className="absolute -top-1 -right-2 size-1.5 rounded-full bg-badge" /> : null}
+                </button>
+              );
+            })}
         </nav>
         <button
           type="button"
-          onClick={() => nav.switchTab("explore", { name: "search" })}
-          className="flex h-11 min-w-0 max-w-[420px] flex-1 cursor-pointer items-center gap-2 rounded-full border border-black/8 bg-white px-4 text-left text-[15px] font-semibold text-[#737373]"
-        >
-          <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">Buscar aluguel ou serviço</span>
-        </button>
-        <button
-          type="button"
           onClick={() => {
-            nav.switchTab("explore");
-            window.dispatchEvent(new Event("obra:address"));
+            if (route.name === "location") return;
+            nav.push("location");
           }}
-          className="flex max-w-[220px] cursor-pointer items-center gap-2 text-left"
+          className="ml-auto flex max-w-[280px] cursor-pointer items-center gap-2 text-left"
         >
           <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="truncate text-[15px] font-semibold">{origin.label}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => nav.switchTab("map")}
+          className={`flex cursor-pointer items-center gap-1.5 text-[15px] font-semibold ${tab === "map" && route.name !== "location" ? "text-[#171717]" : "text-[#737373] hover:text-[#171717]"}`}
+        >
+          <MapIcon className="size-4" aria-hidden="true" />
+          Mapa
         </button>
         <button
           type="button"
@@ -127,10 +129,7 @@ export function DesktopNav({
           </button>
           <button
             type="button"
-            onClick={() => {
-              nav.switchTab("explore");
-              window.dispatchEvent(new Event("obra:address"));
-            }}
+            onClick={() => nav.push("location")}
             className="mx-3 mb-3 flex cursor-pointer items-center gap-2 rounded-2xl px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-primary"
           >
             <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />

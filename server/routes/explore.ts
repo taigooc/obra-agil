@@ -176,12 +176,49 @@ export const exploreRoutes = [
     summary: "Página do equipamento",
     auth: "optional",
     params: IdParams,
-    responses: { 200: { description: "Equipamento e loja", schema: z.object({ item: Item, business: Business }) } },
-    handler: async ({ params }) => {
+    responses: {
+      200: {
+        description: "Equipamento, loja e avaliações de quem já alugou",
+        schema: z.object({ item: Item, business: Business, reviews: z.array(Review), reviewOrderId: z.string().uuid().nullable() }),
+      },
+    },
+    handler: async ({ params, user }) => {
       const item = await one<ItemRow>("select * from items where id = $1 and deleted_at is null", [params.id]);
       if (!item) throw notFound("Equipamento não encontrado. Ele pode ter sido removido pela loja.");
       const business = await one<BusinessRow>("select * from businesses where id = $1", [item.business_id]);
-      return { item: serializeItem(item), business: serializeBusiness(business!) };
+      const rows = await many<{ id: string; order_id: string; stars: number; body: string; created_at: Date; name: string; photo_url: string | null }>(
+        `select r.id, r.order_id, r.stars, r.body, r.created_at, u.name, u.photo_url
+           from reviews r
+           join orders o on o.id = r.order_id
+           join users u on u.id = r.author_id
+          where o.item_id = $1
+          order by r.created_at desc
+          limit 50`,
+        [params.id],
+      );
+      const pending = user
+        ? await one<{ id: string }>(
+            `select id from orders
+              where item_id = $1 and customer_id = $2 and status = 'returned' and reviewed = false
+              order by created_at desc limit 1`,
+            [params.id, user.id],
+          )
+        : null;
+      return {
+        item: serializeItem(item),
+        business: serializeBusiness(business!),
+        reviewOrderId: pending?.id ?? null,
+        reviews: rows.map((row) => ({
+          id: row.id,
+          businessId: item.business_id,
+          orderId: row.order_id,
+          author: shortName(row.name),
+          authorPhoto: row.photo_url,
+          stars: row.stars,
+          text: row.body,
+          at: row.created_at.getTime(),
+        })),
+      };
     },
   }),
 ];

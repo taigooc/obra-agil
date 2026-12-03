@@ -34,6 +34,7 @@ export type State = {
   orders: Record<string, Order>;
   messages: Record<string, Message[]>;
   reviews: Record<string, Review[]>;
+  productReviews: Record<string, { reviews: Review[]; reviewOrderId: string | null }>;
   payments: PaymentMethod[];
   ownItems: string[];
   nearby: { key: string; businesses: string[]; items: string[] } | null;
@@ -90,6 +91,7 @@ function blank(): State {
     orders: {},
     messages: {},
     reviews: {},
+    productReviews: {},
     payments: [],
     ownItems: [],
     nearby: null,
@@ -745,9 +747,10 @@ export const actions = {
   },
 
   async loadItem(id: string) {
-    const data = await api.get<{ item: Item; business: Business }>(`/items/${id}`);
+    const data = await api.get<{ item: Item; business: Business; reviews: Review[]; reviewOrderId: string | null }>(`/items/${id}`);
     mergeBusinesses([data.business]);
     mergeItems([data.item]);
+    set((s) => ({ productReviews: { ...s.productReviews, [id]: { reviews: data.reviews, reviewOrderId: data.reviewOrderId } } }));
   },
 
   async loadOwnItems() {
@@ -857,7 +860,13 @@ export const actions = {
     const review = await api.post<Review>(`/orders/${orderId}/review`, { stars, text });
     const order = state.orders[orderId];
     if (order) upsertOrder({ ...order, reviewed: true });
-    set((s) => ({ reviews: { ...s.reviews, [review.businessId]: [review, ...(s.reviews[review.businessId] ?? [])] } }));
+    set((s) => {
+      const productReviews = { ...s.productReviews };
+      for (const [itemId, page] of Object.entries(productReviews)) {
+        if (page.reviewOrderId === orderId) productReviews[itemId] = { reviewOrderId: null, reviews: [review, ...page.reviews] };
+      }
+      return { reviews: { ...s.reviews, [review.businessId]: [review, ...(s.reviews[review.businessId] ?? [])] }, productReviews };
+    });
     return review;
   },
 

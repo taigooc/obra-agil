@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Barcode, Check, ChevronRight, CreditCard, Heart, MapPin, Navigation, QrCode, Share, Store, Wallet } from "lucide-react";
+import { Barcode, Check, ChevronLeft, ChevronRight, CreditCard, Heart, MapPin, Navigation, QrCode, Share, Star, Store, Wallet } from "lucide-react";
 import { ApiError, errorMessage } from "../../lib/api.ts";
-import { addDays, brl, brlShort, dateLabel, dayChip, formatCpf, isoDay, isValidCpf, isValidEmail, plural } from "../../lib/format.ts";
+import { addDays, brl, brlShort, dateLabel, isoDay, parseDay, formatCpf, isValidCpf, isValidEmail, plural, timeAgo } from "../../lib/format.ts";
 import { directionsUrl, distanceKm, formatKm, type Address } from "../../lib/geo.ts";
 import { cardErrorMessage, useMercadoPago } from "../../lib/mercadopago.ts";
 import { useDesktop } from "../../lib/desktop.ts";
@@ -11,7 +11,7 @@ import { toast } from "../../lib/toast.ts";
 import type { Business, Installments, Item, Order } from "../../lib/types.ts";
 import { AddressSheet } from "../../ui/AddressPicker.tsx";
 import { SuccessOverlay } from "../../ui/Celebrate.tsx";
-import { BizLogo, Button, FieldRow, GlassButton, Group, Img, Rating, Row, Segmented, SelectRow, Spinner, Stepper } from "../../ui/controls.tsx";
+import { Avatar, BizLogo, Button, FieldRow, GlassButton, Group, Img, Rating, Row, Segmented, SelectRow, Spinner, Stepper } from "../../ui/controls.tsx";
 import { Page } from "../../ui/Page.tsx";
 import { CardForm, CvvField, MethodBadge, methodDetail, methodTitle, PaymentsUnavailable } from "../../ui/PaymentForm.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
@@ -361,6 +361,205 @@ function Selected() {
   );
 }
 
+const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
+
+function monthChoices(from = new Date()) {
+  const start = new Date(from.getFullYear(), from.getMonth(), 1);
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(start.getFullYear(), start.getMonth() + index, 1);
+    return { year: date.getFullYear(), month: date.getMonth() };
+  });
+}
+
+function ProductReviews({
+  reviews,
+  reviewOrderId,
+  open,
+  stars,
+  text,
+  sending,
+  onOpen,
+  onStars,
+  onText,
+  onSend,
+}: {
+  reviews: { id: string; author: string; authorPhoto: string | null; stars: number; text: string; at: number }[];
+  reviewOrderId: string | null;
+  open: boolean;
+  stars: number;
+  text: string;
+  sending: boolean;
+  onOpen: () => void;
+  onStars: (value: number) => void;
+  onText: (value: string) => void;
+  onSend: () => void;
+}) {
+  const average = reviews.length ? reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length : 0;
+  return (
+    <section className="mt-8">
+      <h2 className="text-[18px] font-bold">Avaliações</h2>
+      <div className="mt-2 flex items-center gap-3">
+        <span className="text-[32px] leading-none font-bold">{average ? average.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "–"}</span>
+        <span>
+          <span className="flex gap-0.5" aria-label={average ? `Nota ${average.toLocaleString("pt-BR")} de 5` : "Sem avaliações"}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Star key={n} className={`size-4 ${n <= Math.round(average) && average ? "fill-star text-star" : "text-border"}`} aria-hidden="true" />
+            ))}
+          </span>
+          <span className="mt-1 block text-[12px] text-muted-foreground">{plural(reviews.length, "avaliação", "avaliações")} de quem já alugou ou contratou</span>
+        </span>
+      </div>
+      {reviewOrderId ? (
+        open ? (
+          <form
+            className="mt-4 max-w-xl"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSend();
+            }}
+          >
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" aria-label={`${n} estrelas`} onClick={() => onStars(n)} className="cursor-pointer">
+                  <Star className={`size-6 ${n <= stars ? "fill-star text-star" : "text-border"}`} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={text}
+              maxLength={500}
+              placeholder="Conte como foi o aluguel ou o serviço"
+              onChange={(event) => onText(event.target.value)}
+              className="mt-2 min-h-24 w-full resize-y bg-transparent text-[15px] leading-6 outline-none"
+            />
+            <Button className="mt-2" size="sm" loading={sending} type="submit">
+              Publicar avaliação
+            </Button>
+          </form>
+        ) : (
+          <button type="button" onClick={onOpen} className="mt-3 cursor-pointer text-[14px] font-semibold text-primary">
+            Escrever uma avaliação
+          </button>
+        )
+      ) : (
+        <p className="mt-2 max-w-xl text-[14px] leading-6 text-muted-foreground">O comentário fica disponível depois da devolução do aluguel ou da conclusão do serviço.</p>
+      )}
+      {reviews.length ? (
+        <div className="mt-4 divide-y divide-black/8">
+          {reviews.map((review) => (
+            <article key={review.id} className="flex gap-3 py-4">
+              <Avatar name={review.author} src={review.authorPhoto} size={36} />
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold">{review.author}</p>
+                <p className="mt-0.5 flex items-center gap-2 text-[12px] text-muted-foreground">
+                  <span className="flex gap-0.5">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star key={n} className={`size-3.5 ${n <= review.stars ? "fill-star text-star" : "text-border"}`} aria-hidden="true" />
+                    ))}
+                  </span>
+                  {timeAgo(review.at)}
+                </p>
+                {review.text ? <p className="mt-1 text-[15px] leading-6">{review.text}</p> : null}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function daySpan(from: string, to: string) {
+  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000);
+}
+
+function PickupCalendar({ start, days, onChange, compact = false }: { start: string; days: number; onChange: (start: string, days: number) => void; compact?: boolean }) {
+  const today = isoDay(new Date());
+  const selected = parseDay(start);
+  const choices = monthChoices();
+  const [cursor, setCursor] = useState({ year: selected.getFullYear(), month: selected.getMonth() });
+  const [openMonths, setOpenMonths] = useState(false);
+  const [awaitingReturn, setAwaitingReturn] = useState(false);
+  const returnDay = addDays(start, days);
+  const showRange = !awaitingReturn || days !== 1;
+  const found = choices.findIndex((item) => item.year === cursor.year && item.month === cursor.month);
+  const index = found < 0 ? 0 : found;
+  const current = choices[index];
+  const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(current.year, current.month, 1));
+  const first = new Date(current.year, current.month, 1);
+  const count = new Date(current.year, current.month + 1, 0).getDate();
+  const dates = Array.from({ length: count }, (_, day) => isoDay(new Date(current.year, current.month, day + 1)));
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => setOpenMonths((open) => !open)} className={`cursor-pointer rounded-full bg-[#f4f4f5] px-3 font-semibold capitalize ${compact ? "h-7 text-[12px]" : "h-9 text-[13px]"}`}>
+          {label}
+        </button>
+        <span className="flex gap-1">
+          <button type="button" aria-label="Mês anterior" disabled={index === 0} onClick={() => { setCursor(choices[index - 1]); setOpenMonths(false); }} className="grid size-8 cursor-pointer place-items-center rounded-full hover:bg-[#f4f4f5] disabled:cursor-default disabled:opacity-30">
+            <ChevronLeft className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" aria-label="Próximo mês" disabled={index === choices.length - 1} onClick={() => { setCursor(choices[index + 1]); setOpenMonths(false); }} className="grid size-8 cursor-pointer place-items-center rounded-full hover:bg-[#f4f4f5] disabled:cursor-default disabled:opacity-30">
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      {openMonths ? (
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {choices.map((item) => {
+            const name = new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(new Date(item.year, item.month, 1)).replace(".", "");
+            const active = item.year === current.year && item.month === current.month;
+            return (
+              <button key={`${item.year}-${item.month}`} type="button" onClick={() => { setCursor(item); setOpenMonths(false); }} className={`h-9 cursor-pointer rounded-md text-[12px] font-semibold capitalize ${active ? "bg-primary text-white" : "bg-[#f4f4f5]"}`}>
+                {name}{item.year !== choices[0].year ? ` ${item.year}` : ""}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <>
+          <div className={`grid grid-cols-7 text-center font-semibold text-muted-foreground ${compact ? "mt-2 text-[10px]" : "mt-3 text-[11px]"}`}>
+            {WEEKDAYS.map((day, dayIndex) => (
+              <span key={`${day}-${dayIndex}`}>{day}</span>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-7 gap-1" role="radiogroup" aria-label="Data de retirada">
+            {Array.from({ length: first.getDay() }, (_, blank) => (
+              <span key={`blank-${blank}`} />
+            ))}
+            {dates.map((day) => {
+              const past = day < today;
+              const edge = day === start || (showRange && day === returnDay);
+              const between = showRange && day > start && day < returnDay;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  disabled={past}
+                  onClick={() => {
+                    if (!awaitingReturn || day <= start) {
+                      onChange(day, 1);
+                      setAwaitingReturn(true);
+                      return;
+                    }
+                    onChange(start, Math.min(30, Math.max(1, daySpan(start, day))));
+                    setAwaitingReturn(false);
+                  }}
+                  className={`grid cursor-pointer place-items-center rounded-md font-semibold disabled:cursor-default disabled:text-muted-foreground/40 ${compact ? "h-[27px] text-[12px]" : "h-9 text-[13px]"} ${edge ? "bg-primary text-white" : between ? "bg-tint text-primary" : "hover:bg-[#f4f4f5]"}`}
+                >
+                  {Number(day.slice(-2))}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[12px] text-muted-foreground">{awaitingReturn ? "Agora escolha o dia da devolução." : "Toque na retirada e depois na devolução."}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ItemScreen({ id }: { id: string }) {
   const desktop = useDesktop();
   const db = useDB();
@@ -383,6 +582,10 @@ export function ItemScreen({ id }: { id: string }) {
   const [addressOpen, setAddressOpen] = useState(false);
   const [checkout, setCheckout] = useState(false);
   const [placed, setPlaced] = useState<Order | null>(null);
+  const [commentOpen, setCommentOpen] = useState(false);
+  const [reviewStars, setReviewStars] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [sendingReview, setSendingReview] = useState(false);
 
   useEffect(() => {
     if (!db.me) return;
@@ -400,7 +603,7 @@ export function ItemScreen({ id }: { id: string }) {
   const preview = me.role === "business";
   const effectiveMode: Mode = canDeliver ? mode : "pickup";
   const price = priceOf(item, business, days, effectiveMode, db.config?.serviceFeeRate ?? 0.05);
-  const dates = Array.from({ length: 14 }, (_, i) => addDays(today, i));
+  const related = Object.values(db.items).filter((other) => other.businessId === business.id && other.id !== item.id && other.available).slice(0, 8);
   const saved = isFavorite(db, item.id);
   const waiting = placed?.status === "awaiting_payment";
   const placedCopy = !waiting
@@ -519,88 +722,149 @@ export function ItemScreen({ id }: { id: string }) {
           className="min-h-28 w-full resize-none bg-transparent type-body outline-none"
         />
       </Sheet>
-      <div className="hidden lg:grid lg:grid-cols-[minmax(280px,440px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pt-4">
-        <Img src={item.image} alt={item.name} className="aspect-square rounded-lg border border-black/8" />
-        <div>
-          <h1 className="text-[22px] leading-7 font-bold tracking-[-0.02em]">{item.name}</h1>
-          <p className="mt-1 flex items-baseline gap-2">
-            <span className="text-[26px] leading-8 font-bold text-primary">{brlShort(item.price)}</span>
-            <span className="text-[13px] text-muted-foreground">
-              {item.kind === "service" ? "serviço" : `por dia${item.deposit ? ` · caução ${brlShort(item.deposit)}` : ""}`}
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => nav.push("business", { id: business.id })}
-            className="mt-3 flex cursor-pointer items-center gap-2 text-left"
-          >
-            <BizLogo business={business} size={28} />
-            <span className="text-[13px] font-semibold">{business.name}</span>
-            <Rating value={business.rating} count={business.reviewCount} />
+      <div className="mx-auto hidden w-full max-w-[1100px] lg:block lg:pt-3">
+        <div className="flex items-center justify-between gap-3 text-[13px]">
+          <button type="button" onClick={() => nav.push("business", { id: business.id })} className="min-w-0 truncate text-left font-semibold text-primary">
+            Voltar para {business.name}
           </button>
-          {item.specs.length ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {item.specs.map((spec) => (
-                <span key={spec} className="rounded-md border border-black/8 bg-white px-2 py-1 text-[12px] font-medium">
-                  {spec}
-                </span>
-              ))}
-            </div>
-          ) : null}
-          {item.description ? <p className="mt-3 max-w-xl text-[13px] leading-5 text-muted-foreground">{item.description}</p> : null}
-          {item.kind === "service" ? null : (
-            <div className="mt-4 max-w-xl rounded-lg border border-black/8 bg-white p-3">
-              <p className="text-[12px] font-semibold text-muted-foreground">Início</p>
-              <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Data de início">
-                {dates.map((date) => {
-                  const chip = dayChip(date);
-                  const selected = date === start;
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setStart(date)}
-                      className={`h-8 cursor-pointer rounded-md px-2 text-[12px] font-semibold ${selected ? "bg-primary text-primary-foreground" : "bg-[#f4f4f5]"}`}
-                    >
-                      {chip.top} {chip.bottom}
-                    </button>
-                  );
-                })}
+          <span className="flex gap-2">
+            {preview ? null : (
+              <GlassButton label={saved ? "Remover dos salvos" : "Salvar"} pressed={saved} onClick={() => void toggleSaved("item", item.id)}>
+                <Heart className={saved ? "fill-badge text-badge" : ""} aria-hidden="true" />
+              </GlassButton>
+            )}
+            <GlassButton label="Compartilhar" onClick={() => shareLink(item.name)}>
+              <Share aria-hidden="true" />
+            </GlassButton>
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-[300px_minmax(0,1fr)_320px] items-start gap-6">
+          <div className="rounded-xl border border-black/8 bg-white p-3">
+            <Img src={item.image} alt={item.name} fit="contain" className="aspect-square w-full bg-white" />
+          </div>
+          <div className="min-w-0 pt-1">
+            <button type="button" onClick={() => nav.push("business", { id: business.id })} className="flex w-full cursor-pointer items-center gap-2 text-left">
+              <BizLogo business={business} size={36} />
+              <span className="min-w-0">
+                <span className="line-clamp-2 text-[14px] leading-5 font-semibold text-primary">Mais itens de {business.name}</span>
+                <Rating value={business.rating} count={business.reviewCount} />
+              </span>
+            </button>
+            <h1 className="mt-3 text-[22px] leading-7 font-bold tracking-[-0.02em]">{item.name}</h1>
+            <p className="mt-2 flex items-baseline gap-2">
+              <span className="text-[30px] leading-none font-bold text-primary">{brlShort(item.price)}</span>
+              <span className="text-[16px] text-muted-foreground">{item.kind === "service" ? "o serviço" : "por dia"}</span>
+            </p>
+            {item.kind === "service" ? null : (
+              <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+                {plural(days, "dia", "dias")} · {effectiveMode === "delivery" ? `entrega ${brlShort(business.deliveryFee)}` : "retirada"}
+                {item.deposit ? ` · caução ${brlShort(item.deposit)}` : ""} · total {brl(price.total)}
+              </p>
+            )}
+            {item.specs.length ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {item.specs.map((spec) => (
+                  <span key={spec} className="rounded-md border border-black/8 bg-white px-2.5 py-1 text-[13px] font-medium">{spec}</span>
+                ))}
               </div>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-[13px]">Duração · {plural(days, "dia", "dias")}</span>
-                <Stepper value={days} onChange={setDays} min={1} max={30} label="dias de aluguel" />
+            ) : null}
+          </div>
+          <aside className="sticky top-3 row-span-2 min-w-0 self-start rounded-xl border border-black/8 bg-white p-3">
+            {item.kind === "service" ? null : (
+              <div className="text-[13px] leading-5">
+                <p className="text-muted-foreground">Raio de {business.radiusKm} km · <span className="text-foreground">{business.address.label}</span></p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!canDeliver) {
+                        toast(`Fora da área de entrega da loja (${business.radiusKm} km)`, "info");
+                        return;
+                      }
+                      setMode("delivery");
+                    }}
+                    className={`h-9 cursor-pointer rounded-full px-2 text-[13px] font-semibold ${effectiveMode === "delivery" ? "bg-primary text-white" : "bg-[#f4f4f5]"}`}
+                  >
+                    {canDeliver ? `Entrega ${brlShort(business.deliveryFee)}` : "Sem entrega"}
+                  </button>
+                  <button type="button" onClick={() => setMode("pickup")} className={`h-9 cursor-pointer rounded-full px-2 text-[13px] font-semibold ${effectiveMode === "pickup" ? "bg-primary text-white" : "bg-[#f4f4f5]"}`}>
+                    Retirar na loja
+                  </button>
+                </div>
+                <p className="mt-3 text-[13px] font-semibold text-muted-foreground">Retirada</p>
+                <div className="mt-1.5">
+                  <PickupCalendar compact start={start} days={days} onChange={(nextStart, nextDays) => { setStart(nextStart); setDays(nextDays); }} />
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <span>Duração · {plural(days, "dia", "dias")}</span>
+                  <Stepper value={days} onChange={setDays} min={1} max={30} label="dias de aluguel" />
+                </div>
               </div>
-              <div className="mt-3">
-                <Segmented
-                  label="Como receber"
-                  value={effectiveMode}
-                  onChange={(next) => {
-                    if (next === "delivery" && !canDeliver) {
-                      toast(`Fora da área de entrega da loja (${business.radiusKm} km)`, "info");
-                      return;
-                    }
-                    setMode(next);
-                  }}
-                  options={[
-                    { value: "delivery", label: canDeliver ? `Entrega ${brlShort(business.deliveryFee)}` : "Sem entrega" },
-                    { value: "pickup", label: "Retirar na loja" },
-                  ]}
-                />
-              </div>
-            </div>
-          )}
-          <div className="mt-4 flex gap-2">
-            <Button size="md" variant="tinted" disabled={!item.available || preview} onClick={addBag}>
-              Sacola
-            </Button>
-            <Button size="md" disabled={!item.available || preview} onClick={rent}>
+            )}
+            <Button className="mt-3 w-full" size="sm" disabled={!item.available || preview} onClick={rent}>
               {preview ? "Visualização" : !item.available ? "Indisponível" : item.kind === "service" ? "Pedir orçamento" : "Alugar"}
             </Button>
-          </div>
+            <Button className="mt-1.5 w-full" size="sm" variant="tinted" disabled={!item.available || preview} onClick={addBag}>
+              Sacola
+            </Button>
+          </aside>
+          <section className="col-span-2 min-h-40 rounded-xl border border-black/8 bg-white p-4">
+            <h2 className="text-[16px] font-bold">Descrição do produto</h2>
+            {item.description ? (
+              <p className="mt-2 whitespace-pre-wrap text-[15px] leading-6 text-muted-foreground">{item.description}</p>
+            ) : (
+              <p className="mt-2 text-[15px] leading-6 text-muted-foreground">A loja ainda não publicou uma descrição detalhada deste item.</p>
+            )}
+          </section>
         </div>
+        <ProductReviews
+          reviews={db.productReviews[item.id]?.reviews ?? []}
+          reviewOrderId={db.productReviews[item.id]?.reviewOrderId ?? null}
+          open={commentOpen}
+          stars={reviewStars}
+          text={reviewText}
+          sending={sendingReview}
+          onOpen={() => {
+            if (isGuest(me)) {
+              actions.askAuth();
+              return;
+            }
+            setCommentOpen(true);
+          }}
+          onStars={setReviewStars}
+          onText={setReviewText}
+          onSend={() => {
+            const orderId = db.productReviews[item.id]?.reviewOrderId;
+            if (!orderId) return;
+            setSendingReview(true);
+            void actions
+              .review(orderId, reviewStars, reviewText.trim())
+              .then(() => actions.loadItem(item.id))
+              .then(() => {
+                setCommentOpen(false);
+                setReviewText("");
+                toast("Avaliação publicada");
+              })
+              .catch((error) => toast(errorMessage(error), "error"))
+              .finally(() => setSendingReview(false));
+          }}
+        />
+        {related.length ? (
+          <section className="mt-8 border-t border-black/8 pt-5">
+            <h2 className="text-[18px] font-bold">Outros itens desta loja</h2>
+            <div className="mt-3 grid grid-cols-4 gap-3 xl:grid-cols-5">
+              {related.map((other) => (
+                <button key={other.id} type="button" onClick={() => nav.push("item", { id: other.id })} className="cursor-pointer overflow-hidden rounded-lg border border-black/8 bg-white text-left hover:border-primary/40">
+                  <Img src={other.image} alt="" fit="contain" className="aspect-square bg-white" />
+                  <span className="block p-2">
+                    <span className="block text-[15px] font-bold text-primary">{brlShort(other.price)}</span>
+                    <span className="line-clamp-2 text-[12px] leading-4">{other.name}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
       <div className="relative -mx-4 -mt-8 rounded-t-[34px] bg-background px-4 pt-6 lg:hidden">
         <h1 className="type-title1">{item.name}</h1>
@@ -648,28 +912,9 @@ export function ItemScreen({ id }: { id: string }) {
 
         <Group title="Seu aluguel">
           <div className="row-block px-4 py-3">
-            <p className="type-body">Início</p>
-            <div className="-mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Data de início">
-              {dates.map((date) => {
-                const chip = dayChip(date);
-                const selected = date === start;
-                return (
-                  <button
-                    key={date}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    aria-label={dateLabel(date)}
-                    onClick={() => setStart(date)}
-                    className={`flex h-[62px] w-[56px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-[16px] transition-[background-color,color,transform] duration-200 active:scale-95 ${
-                      selected ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-                    }`}
-                  >
-                    <span className="type-caption font-semibold capitalize">{chip.top}</span>
-                    <span className="type-title3">{chip.bottom}</span>
-                  </button>
-                );
-              })}
+            <p className="type-body">Retirada</p>
+            <div className="mt-2">
+              <PickupCalendar start={start} days={days} onChange={(nextStart, nextDays) => { setStart(nextStart); setDays(nextDays); }} />
             </div>
           </div>
           <Row title="Duração" value={plural(days, "dia", "dias")} trailing={<Stepper value={days} onChange={setDays} min={1} max={30} label="dias de aluguel" />} />

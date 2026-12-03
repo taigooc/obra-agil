@@ -572,7 +572,7 @@ export function Field({
   );
 }
 
-export function Img({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+export function Img({ src, alt, className = "", fit = "cover" }: { src: string; alt: string; className?: string; fit?: "cover" | "contain" }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <span className={`relative block overflow-hidden ${loaded ? "bg-card" : "shimmer"} ${className}`}>
@@ -585,7 +585,7 @@ export function Img({ src, alt, className = "" }: { src: string; alt: string; cl
           if (node?.complete && node.naturalWidth > 0 && !loaded) setLoaded(true);
         }}
         onLoad={() => setLoaded(true)}
-        className={`absolute inset-0 size-full object-cover transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 size-full transition-opacity duration-500 ${fit === "contain" ? "object-contain" : "object-cover"} ${loaded ? "opacity-100" : "opacity-0"}`}
       />
     </span>
   );

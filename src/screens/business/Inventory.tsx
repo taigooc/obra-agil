@@ -238,8 +238,8 @@ function ItemEditor({ open, item, onClose, onSaved }: { open: boolean; item: Ite
         <FieldRow label="Caução" prefix="R$" inputMode="decimal" value={deposit} placeholder="0,00" onChange={(e) => setDeposit(e.target.value)} />
         <Row title="Quantidade" value={`${quantity} un.`} trailing={<Stepper value={quantity} onChange={setQuantity} min={1} max={200} label="quantidade" />} />
       </Group>
-      <Group title="Descrição">
-        <TextAreaBlock aria-label="Descrição" placeholder="Para que serve, estado de conservação, o que acompanha" value={description} maxLength={240} onChange={(e) => setDescription(e.target.value)} />
+      <Group title="Descrição detalhada" footer="Aparece na página do anúncio, abaixo da foto.">
+        <TextAreaBlock aria-label="Descrição detalhada" placeholder="Conte com mais detalhe para que serve, o estado, o que acompanha e como usar." value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
       </Group>
       <Group title="Destaques" footer="Ex.: 220 V, com operador, entrega montada.">
         <div className="row-block flex flex-wrap items-center gap-2 px-4 py-3">

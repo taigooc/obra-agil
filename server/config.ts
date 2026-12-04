@@ -28,6 +28,7 @@ const schema = z.object({
   MP_REDIRECT_URL: optional,
   MP_WEBHOOK_SECRET: optional,
   PAYMENTS_DRIVER: z.enum(["mercadopago", "fake"]).default("mercadopago"),
+  GEOAPIFY_API_KEY: optional,
 });
 
 const parsed = schema.safeParse(process.env);
@@ -71,6 +72,7 @@ export const config = {
         }
       : null,
   paymentsDriver: env.PAYMENTS_DRIVER,
+  geoapifyKey: env.GEOAPIFY_API_KEY,
   /** Platform fee charged to the customer on top of the rent. */
   serviceFeeRate: 0.05,
   sessionDays: 30,

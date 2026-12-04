@@ -1,6 +1,15 @@
+import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import L from "leaflet";
 import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { setWorkerUrl } from "maplibre-gl";
+import maplibreWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+setWorkerUrl(maplibreWorker);
+
+const MAP_CREDIT =
+  '<a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import type { LatLng } from "../lib/geo.ts";
 
@@ -70,11 +79,12 @@ export function MapView({
       keyboard: canMove,
       zoomSnap: 0.5,
     }).setView([start.lat, start.lng], startZoom);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap",
+    maplibreGL({
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      attributionControl: false,
     }).addTo(map);
     map.attributionControl.setPrefix(false);
+    map.attributionControl.addAttribution(MAP_CREDIT);
     layerRef.current = L.layerGroup().addTo(map);
     map.on("click", (event) => {
       const target = event.originalEvent.target as HTMLElement | null;

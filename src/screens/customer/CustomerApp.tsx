@@ -4,7 +4,7 @@ import { activeStatuses, ordersOf, useDB } from "../../lib/store.ts";
 import type { TabDef } from "../../ui/TabBar.tsx";
 import { ChatScreen } from "../shared/Chat.tsx";
 import { OrderScreen } from "../shared/OrderScreen.tsx";
-import { AddressesScreen, EditProfileScreen, ProfileScreen, SavedScreen } from "../shared/Profile.tsx";
+import { AddressesScreen, ChooseAddressScreen, EditProfileScreen, ProfileScreen, SavedScreen } from "../shared/Profile.tsx";
 import { BusinessScreen } from "./BusinessScreen.tsx";
 import { CartScreen } from "./Cart.tsx";
 import { Explore } from "./Explore.tsx";
@@ -23,6 +23,8 @@ function render(route: Route) {
     case "map":
       return <MapTab />;
     case "location":
+      return <ChooseAddressScreen />;
+    case "newAddress":
       return <LocationMap />;
     case "orders":
       return <OrdersScreen />;

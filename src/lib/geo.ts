@@ -41,50 +41,73 @@ export function offsetPoint(origin: LatLng, northKm: number, eastKm: number): La
   };
 }
 
-type NominatimResult = {
-  lat: string;
-  lon: string;
-  display_name: string;
-  name?: string;
-  address?: Record<string, string | undefined>;
+export type Place = Address & {
+  street: string;
+  number: string;
+  area: string;
+  city: string;
+  state: string;
+  cep: string;
+  /** The map has this exact door number. Otherwise the pin marks the street and the typed number is kept. */
+  exactNumber: boolean;
 };
 
-function toAddress(result: NominatimResult): Address {
-  const a = result.address ?? {};
-  const area = a.suburb || a.neighbourhood || a.quarter || a.city_district || "";
-  const city = a.city || a.town || a.village || a.municipality || a.state || "";
-  const street = a.road || a.pedestrian || a.footway || result.name || area || result.display_name.split(",")[0]?.trim() || "Localização atual";
-  const label = a.house_number ? `${street}, ${a.house_number}` : street;
-  const detail = [area, city].filter((part, index, all) => part && part !== street && all.indexOf(part) === index).join(", ");
-  return { label, detail, lat: Number(result.lat), lng: Number(result.lon) };
+export function formatCep(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
 }
+
+export function splitLabel(label: string) {
+  const match = label.trim().match(/^(.*?)[,\s]+(\d{1,6}[A-Za-z]?)$/);
+  if (!match?.[1] || !match[2]) return { street: label.trim(), number: "" };
+  return { street: match[1].trim(), number: match[2] };
+}
+
+export function streetLine(street: string, house: string) {
+  const name = street.trim();
+  const number = house.trim();
+  if (!name) return number;
+  if (!number || name.includes(number)) return name;
+  return `${name}, ${number}`;
+}
+
+async function geoGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    signal,
+    headers: { Accept: "application/json", "X-Requested-With": "obra-agil" },
+  });
+  if (!response.ok) throw new Error("geo failed");
+  return (await response.json()) as T;
+}
+
+export async function lookupCep(cep: string, signal?: AbortSignal): Promise<Place | null> {
+  const data = await geoGet<{ place: Place | null }>(`/geo/cep?cep=${encodeURIComponent(cep)}`, signal);
+  return data.place;
+}
+
+export async function locateAddress(
+  input: { cep?: string; street?: string; number?: string; area?: string; city?: string; state?: string },
+  signal?: AbortSignal,
+): Promise<Place[]> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(input)) if (value?.trim()) params.set(key, value.trim());
+  const data = await geoGet<{ results: Place[] }>(`/geo/locate?${params}`, signal);
+  return data.results;
+}
+
+export async function searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
+  const data = await geoGet<{ results: Place[] }>(`/geo/search?q=${encodeURIComponent(query)}`, signal);
+  return data.results;
+}
+
+export async function reverseGeocode(point: LatLng): Promise<Place> {
+  return geoGet<Place>(`/geo/reverse?lat=${point.lat}&lng=${point.lng}`);
+}
+
 
 export function withLabel(address: Address): Address {
   if (address.label.trim()) return address;
   return { ...address, label: address.detail.split(",")[0]?.trim() || "Localização atual" };
-}
-
-export async function searchPlaces(query: string, signal?: AbortSignal): Promise<Address[]> {
-  const url =
-    "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=br&accept-language=pt-BR&q=" +
-    encodeURIComponent(query);
-  const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("search failed");
-  const data = (await response.json()) as NominatimResult[];
-  const seen = new Set<string>();
-  return data.map(toAddress).filter((item) => {
-    const key = `${item.label}|${item.detail}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-export async function reverseGeocode(point: LatLng): Promise<Address> {
-  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=pt-BR&lat=${point.lat}&lon=${point.lng}`;
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("reverse failed");
-  return toAddress((await response.json()) as NominatimResult);
 }
 
 export function currentPosition(): Promise<LatLng> {

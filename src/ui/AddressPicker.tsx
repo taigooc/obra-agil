@@ -112,6 +112,9 @@ export function AddressSearch({
               ))}
             </Group>
           ) : null}
+          <p className="mt-4 px-1 text-[11px] text-muted-foreground">
+            Busca por <a className="underline" href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>. CEP por ViaCEP.
+          </p>
           <Group title="Sugestões">
             {presetPlaces.map((address) => (
               <Row key={address.label} icon={MapPin} tone="gray" title={address.label} subtitle={address.detail} onClick={() => onSelect(address)} />
@@ -120,6 +123,44 @@ export function AddressSearch({
         </>
       )}
     </div>
+  );
+}
+
+export function SavedAddressSheet({
+  open,
+  onClose,
+  saved,
+  onSelect,
+  title = "Escolher endereço",
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSelect: (address: Address) => void;
+  saved: Address[];
+  title?: string;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      {saved.length ? (
+        <Group>
+          {saved.map((address) => (
+            <Row
+              key={`${address.label}-${address.lat}`}
+              icon={MapPin}
+              tone="gray"
+              title={address.label}
+              subtitle={address.detail}
+              onClick={() => {
+                onSelect(address);
+                onClose();
+              }}
+            />
+          ))}
+        </Group>
+      ) : (
+        <p className="px-2 py-6 text-center type-subhead text-muted-foreground">Nenhum endereço salvo. Adicione um em Perfil, em Endereços.</p>
+      )}
+    </Sheet>
   );
 }
 

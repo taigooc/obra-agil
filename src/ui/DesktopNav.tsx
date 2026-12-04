@@ -62,7 +62,7 @@ export function DesktopNav({
             if (route.name === "location") return;
             nav.push("location");
           }}
-          className="ml-auto flex min-w-0 max-w-[140px] cursor-pointer items-center gap-2 text-left xl:max-w-[280px]"
+          className="ml-auto flex min-w-0 max-w-[280px] shrink-0 cursor-pointer items-center gap-2 text-left"
         >
           <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="truncate text-[15px] font-semibold">{origin.label}</span>

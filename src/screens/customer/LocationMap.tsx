@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LocateFixed, MapPin } from "lucide-react";
-import { currentPosition, reverseGeocode, searchPlaces, type Address, type LatLng } from "../../lib/geo.ts";
+import { currentPosition, formatCep, locateAddress, lookupCep, reverseGeocode, splitLabel, streetLine, type Address, type LatLng, type Place } from "../../lib/geo.ts";
 import { useNav, usePageState } from "../../lib/nav.tsx";
 import { originOf, useDB, useMe } from "../../lib/store.ts";
 import { MapView, type MapHandle } from "../../ui/MapView.tsx";
 import { chooseAddress } from "./Explore.tsx";
+
+function foldStreet(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+}
 
 export function LocationMap() {
   const db = useDB();
@@ -18,46 +22,63 @@ export function LocationMap() {
   const [number, setNumber] = useState("");
   const [area, setArea] = useState("");
   const [city, setCity] = useState("");
-  const [found, setFound] = useState<Address[]>([]);
+  const [uf, setUf] = useState("");
+  const [found, setFound] = useState<Place[]>([]);
+  const [hint, setHint] = useState("");
   const [looking, setLooking] = useState(false);
   const placeToken = useRef(0);
   const placeTimer = useRef(0);
+  const skipCep = useRef("");
   const mapRef = useRef<MapHandle>(null);
 
   useEffect(() => {
     if (active) document.title = "Endereço · Obi Ágil";
   }, [active]);
 
+  function applyPlace(place: Place, keepNumber = false, move = true) {
+    if (place.lat && place.lng) setDraft(place);
+    if (move && place.lat && place.lng) mapRef.current?.movePin(place);
+    if (place.street) setStreet(place.street);
+    if (place.area) setArea(place.area);
+    if (place.city) setCity(place.city);
+    if (place.state) setUf(place.state);
+    if (place.cep) {
+      const formatted = formatCep(place.cep);
+      if (formatted !== cep) skipCep.current = formatted;
+      setCep(formatted);
+    }
+    if (place.number) setNumber(place.number);
+    else if (!keepNumber) setNumber("");
+    setHint(place.number || !keepNumber ? "" : "O mapa não marca esse número. Ele fica salvo no endereço e o pino fica na rua.");
+  }
+
   useEffect(() => {
     const digits = cep.replace(/\D/g, "");
+    if (skipCep.current.replace(/\D/g, "") === digits) {
+      skipCep.current = "";
+      return;
+    }
     if (digits.length !== 8) return;
     const controller = new AbortController();
-    void fetch(`https://brasilapi.com.br/api/cep/v1/${digits}`, { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { street?: string; neighborhood?: string; city?: string } | null) => {
-        if (!data) return;
-        if (data.street) setStreet(data.street);
-        if (data.neighborhood) setArea(data.neighborhood);
-        if (data.city) setCity(data.city);
+    void lookupCep(digits, controller.signal)
+      .then((place) => {
+        if (!place || controller.signal.aborted) return;
+        applyPlace({ ...place, number: number.trim() || place.number }, Boolean(number.trim()));
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [cep]);
+  }, [cep]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function previewOrigin(point: LatLng) {
     window.clearTimeout(placeTimer.current);
     placeTimer.current = window.setTimeout(() => {
       const token = ++placeToken.current;
       void reverseGeocode(point)
-        .catch(() => ({ label: "Ponto no mapa", detail: "", lat: point.lat, lng: point.lng }))
-        .then((address) => {
-          if (token !== placeToken.current) return;
-          const next = { ...address, lat: point.lat, lng: point.lng };
-          setDraft(next);
-          setStreet(next.label);
-          setNumber("");
-          setArea("");
-          setCity(next.detail);
+        .catch(() => null)
+        .then((place) => {
+          if (token !== placeToken.current || !place) return;
+          const sameStreet = foldStreet(place.street) === foldStreet(street);
+          applyPlace(place, sameStreet && Boolean(number.trim()) && !place.number, false);
         });
     }, 350);
   }
@@ -67,21 +88,36 @@ export function LocationMap() {
     nav.pop();
   }
 
+  function currentAddress(): Address | null {
+    const parts = splitLabel(street.trim());
+    const streetName = parts.number ? parts.street : street.trim();
+    const house = number.trim() || parts.number;
+    if (!streetName && !draft) return null;
+    const label = streetLine(streetName || draft?.label || "", house);
+    const detail = [area.trim(), city.trim()].filter(Boolean).join(", ") || draft?.detail || "";
+    const point = draft ?? origin;
+    return { label, detail, lat: point.lat, lng: point.lng };
+  }
+
   async function searchAddress(event: FormEvent) {
     event.preventDefault();
-    const query = [street, number, area, city, cep].map((part) => part.trim()).filter(Boolean).join(", ");
-    if (draft && street.trim() === draft.label) {
-      await confirm(draft);
-      return;
-    }
-    if (query.length < 3) return;
+    const next = currentAddress();
+    if (!next) return;
     setLooking(true);
+    setHint("");
     try {
-      const results = await searchPlaces(query);
+      const results = await locateAddress({ cep, street, number, area, city, state: uf });
       setFound(results);
-      if (results.length === 1) await confirm(results[0]);
+      const match = results[0];
+      if (results.length === 1 && match) {
+        if (number.trim() && !match.exactNumber) setHint("O mapa não marca esse número. Ele fica salvo no endereço e o pino fica na rua.");
+        await confirm(match);
+        return;
+      }
+      if (!results.length) await confirm(next);
     } catch {
       setFound([]);
+      await confirm(next);
     } finally {
       setLooking(false);
     }
@@ -139,9 +175,13 @@ export function LocationMap() {
               Bairro
               <input value={area} onChange={(event) => setArea(event.target.value)} className="mt-1 h-9 w-full rounded-lg border border-black/10 px-2 text-[14px] font-medium text-foreground outline-none focus:border-primary" />
             </label>
-            <label className="col-span-2 text-[12px] font-semibold text-muted-foreground">
+            <label className="text-[12px] font-semibold text-muted-foreground">
               Cidade
               <input value={city} onChange={(event) => setCity(event.target.value)} className="mt-1 h-9 w-full rounded-lg border border-black/10 px-2 text-[14px] font-medium text-foreground outline-none focus:border-primary" />
+            </label>
+            <label className="text-[12px] font-semibold text-muted-foreground">
+              UF
+              <input value={uf} maxLength={2} onChange={(event) => setUf(event.target.value.replace(/[^a-zA-Z]/g, "").slice(0, 2).toUpperCase())} className="mt-1 h-9 w-full rounded-lg border border-black/10 px-2 text-[14px] font-medium text-foreground uppercase outline-none focus:border-primary" />
             </label>
           </div>
           <button type="button" onClick={() => void useGps()} className="mt-2 flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-3 text-[13px] font-semibold">
@@ -166,7 +206,11 @@ export function LocationMap() {
               ))}
             </div>
           ) : null}
-          <p className="mt-2 text-[12px] text-muted-foreground">Arraste o pino e confirme. Este mapa não mostra as lojas.</p>
+          {hint ? <p className="mt-2 text-[12px] leading-5 text-muted-foreground">{hint}</p> : null}
+          <p className="mt-2 text-[12px] text-muted-foreground">O CEP completa a rua e o bairro. O número informado é guardado mesmo quando o mapa não tem a porta.</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Busca por <a className="underline" href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>. CEP por ViaCEP.
+          </p>
         </form>
       </div>
     </div>

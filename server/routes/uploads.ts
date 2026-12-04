@@ -5,7 +5,7 @@ import { join } from "node:path";
 import multer from "multer";
 import sharp from "sharp";
 import { z } from "zod";
-import { exec } from "../db/pool.ts";
+import { exec, one } from "../db/pool.ts";
 import { badRequest } from "../lib/errors.ts";
 import { uploadLimiter } from "../lib/limits.ts";
 import { route } from "../lib/route.ts";
@@ -53,8 +53,16 @@ export const uploadRoutes = [
       const id = randomUUID();
       const file = `${id}.webp`;
       await writeFile(join(uploadsDir, file), output);
-      await exec("insert into uploads (id, user_id, kind, file, bytes) values ($1, $2, $3, $4, $5)", [id, user.id, query.kind, file, output.length]);
+      await exec("insert into uploads (id, user_id, kind, file, bytes, data) values ($1, $2, $3, $4, $5, $6)", [id, user.id, query.kind, file, output.length, output]);
       return { url: `/uploads/${file}` };
     },
   }),
 ];
+
+/** Disk files disappear when the server restarts. The bytes in Postgres are the copy that stays. */
+export async function sendStoredUpload(file: string) {
+  if (!/^[0-9a-f-]{36}\.webp$/.test(file)) return null;
+  const row = await one<{ data: Buffer | null }>("select data from uploads where file = $1", [file]);
+  if (!row?.data) return null;
+  return Buffer.isBuffer(row.data) ? row.data : Buffer.from(row.data);
+}

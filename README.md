@@ -37,6 +37,13 @@ Tudo funciona em desenvolvimento sem credenciais, menos os pagamentos. Veja [`.e
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | SMS de verdade para entrar com o celular. | Em desenvolvimento o código aparece no terminal da API. Em produção, entrar pelo celular fica desligado. |
 | `SMTP_URL`, `MAIL_FROM` | E-mail de troca de senha. | Em desenvolvimento o link aparece no terminal da API. Em produção, a recuperação de senha fica desligada. |
 | `APP_URL` | Endereço do app, usado nos links dos e-mails. | `http://localhost:5173` |
+| `GEOAPIFY_API_KEY` | Busca de rua e número no mapa. Chave gratuita em [Geoapify](https://www.geoapify.com/), só no servidor. | A busca não posiciona o pino. O CEP continua pelo ViaCEP. |
+
+## Mapas
+
+O mapa é desenhado pelo [OpenFreeMap](https://openfreemap.org/) (estilo Liberty), sem chave. Os dados e o estilo pedem este crédito, que aparece no canto do mapa: [OpenFreeMap](https://openfreemap.org/) [© OpenMapTiles](https://www.openmaptiles.org/) Data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+
+A busca de endereço passa pela API. O servidor chama o [Geoapify](https://www.geoapify.com/) com `GEOAPIFY_API_KEY` e mostra “Busca por Geoapify” junto da busca. O CEP, a rua e a faixa de número vêm do [ViaCEP](https://viacep.com.br/). O bairro mostrado é o ponto de bairro mais próximo no OpenStreetMap, até 1,5 km, para não espalhar o nome por uma área que não é a dele.
 
 ## Testar no celular
 

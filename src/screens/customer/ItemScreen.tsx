@@ -9,7 +9,7 @@ import { useNav } from "../../lib/nav.tsx";
 import { actions, businessOf, isFavorite, isGuest, itemOf, originOf, useDB, useMe, useRequest, type PlaceOrderInput } from "../../lib/store.ts";
 import { toast } from "../../lib/toast.ts";
 import type { Business, Installments, Item, Order } from "../../lib/types.ts";
-import { AddressSheet } from "../../ui/AddressPicker.tsx";
+import { SavedAddressSheet } from "../../ui/AddressPicker.tsx";
 import { SuccessOverlay } from "../../ui/Celebrate.tsx";
 import { Avatar, BizLogo, Button, FieldRow, GlassButton, Group, Img, Rating, Row, Segmented, SelectRow, Spinner, Stepper } from "../../ui/controls.tsx";
 import { Page } from "../../ui/Page.tsx";
@@ -961,7 +961,7 @@ export function ItemScreen({ id }: { id: string }) {
         </Group>
       </div>
 
-      <AddressSheet open={addressOpen} onClose={() => setAddressOpen(false)} saved={me.addresses} title="Entregar onde?" onSelect={setAddress} />
+      <SavedAddressSheet open={addressOpen} onClose={() => setAddressOpen(false)} saved={me.addresses} title="Entregar onde?" onSelect={setAddress} />
       <CheckoutSheet
         open={checkout}
         onClose={() => setCheckout(false)}

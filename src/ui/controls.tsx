@@ -465,12 +465,16 @@ export function Avatar({
   square?: boolean;
   className?: string;
 }) {
+  const [broken, setBroken] = useState<string | null>(null);
   const radius = square ? size * 0.28 : size;
-  if (src) {
+  if (src && broken !== src) {
     return (
       <img
         src={src}
         alt=""
+        width={size}
+        height={size}
+        onError={() => setBroken(src)}
         className={`shrink-0 object-cover ${className}`}
         style={{ width: size, height: size, borderRadius: radius }}
       />

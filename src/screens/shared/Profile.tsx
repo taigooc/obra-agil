@@ -4,10 +4,8 @@ import { errorMessage } from "../../lib/api.ts";
 import { digits, formatCpf, formatPhone, isMobile, isValidCpf, isValidEmail } from "../../lib/format.ts";
 import { distanceKm, formatKm } from "../../lib/geo.ts";
 import { runTransition, useNav } from "../../lib/nav.tsx";
-import { actions, businessOf, originOf, useDB, useMe, useRequest } from "../../lib/store.ts";
+import { actions, businessOf, isGuest, originOf, useDB, useMe, useRequest } from "../../lib/store.ts";
 import { toast } from "../../lib/toast.ts";
-import type { Address } from "../../lib/types.ts";
-import { AddressSheet } from "../../ui/AddressPicker.tsx";
 import { ListingRow } from "../../ui/cards.tsx";
 import { Avatar, BizLogo, Button, EmptyState, FieldRow, Group, Rating, Row, Segmented, Spinner, Switch, ToneIcon } from "../../ui/controls.tsx";
 import { uploadFromInput } from "../../ui/ImagePicker.tsx";
@@ -112,7 +110,7 @@ export function ProfileScreen() {
         <Row icon={UserRound} tone="blue" title="Editar perfil" chevron onClick={() => nav.push("editProfile")} />
         {me.role === "customer" ? (
           <>
-            <Row icon={MapPin} tone="orange" title="Endereços" value={origin.label} chevron onClick={() => nav.push("addresses")} />
+            <Row icon={MapPin} tone="orange" title="Endereços" subtitle={origin.label} chevron onClick={() => nav.push("addresses")} />
             <Row icon={Heart} tone="pink" title="Salvos" value={me.favoriteIds.length ? String(me.favoriteIds.length) : undefined} chevron onClick={() => nav.push("saved")} />
             <Row icon={CreditCard} tone="green" title="Carteira" chevron onClick={() => nav.switchTab("wallet")} />
           </>
@@ -440,7 +438,7 @@ export function EditProfileScreen() {
 
 export function AddressesScreen() {
   const me = useMe();
-  const [open, setOpen] = useState(false);
+  const nav = useNav();
 
   async function run(action: () => Promise<void>, done: string) {
     try {
@@ -455,7 +453,7 @@ export function AddressesScreen() {
     <Page
       title="Endereços"
       actions={
-        <button type="button" aria-label="Adicionar endereço" onClick={() => setOpen(true)} className="glass grid size-11 cursor-pointer place-items-center rounded-full transition-transform active:scale-90">
+        <button type="button" aria-label="Adicionar endereço" onClick={() => nav.push("newAddress")} className="glass grid size-11 cursor-pointer place-items-center rounded-full transition-transform active:scale-90">
           <Plus className="size-[21px]" aria-hidden="true" />
         </button>
       }
@@ -502,7 +500,67 @@ export function AddressesScreen() {
       ) : (
         <EmptyState mood="think" title="Nenhum endereço salvo" text="Adicione o endereço da obra para ver as lojas por perto." />
       )}
-      <AddressSheet open={open} onClose={() => setOpen(false)} title="Novo endereço" onSelect={(address: Address) => void run(() => actions.addAddress(address), "Endereço salvo")} />
+    </Page>
+  );
+}
+
+export function ChooseAddressScreen() {
+  const me = useMe();
+  const nav = useNav();
+  const guest = isGuest(me);
+
+  async function choose(id: string) {
+    try {
+      await actions.setActiveAddress(id);
+      nav.pop();
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    }
+  }
+
+  return (
+    <Page title="Trocar endereço">
+      {guest ? (
+        <EmptyState
+          mood="think"
+          title="Entre para usar seus endereços"
+          text="Aqui você só troca entre os endereços salvos na conta. Um endereço novo é adicionado em Perfil, em Endereços."
+          action={<Button size="md" onClick={() => actions.askAuth()}>Entrar</Button>}
+        />
+      ) : me.addresses.length ? (
+        <Group footer="Para cadastrar outro, abra Perfil e depois Endereços.">
+          {me.addresses.map((address) => {
+            const active = address.id === me.activeAddressId;
+            return (
+              <button
+                key={address.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => void choose(address.id)}
+                className="row flex w-full cursor-pointer items-center pl-4 text-left focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <span className="mr-3">
+                  <ToneIcon icon={MapPin} tone={active ? "blue" : "gray"} />
+                </span>
+                <span className="row-main flex min-h-[58px] min-w-0 flex-1 items-center gap-2 pr-3">
+                  <span className="min-w-0 flex-1 py-2.5">
+                    <span className="block type-body">{address.label}</span>
+                    {address.detail ? <span className="block type-footnote text-muted-foreground">{address.detail}</span> : null}
+                  </span>
+                  {active ? <Check className="size-5 shrink-0 text-primary" strokeWidth={2.6} aria-hidden="true" /> : null}
+                </span>
+              </button>
+            );
+          })}
+        </Group>
+      ) : (
+        <EmptyState
+          mood="think"
+          title="Nenhum endereço salvo"
+          text="Adicione o primeiro em Perfil, em Endereços. Este botão só escolhe um endereço que já está na conta."
+          action={<Button size="md" onClick={() => nav.push("addresses")}>Abrir endereços</Button>}
+        />
+      )}
     </Page>
   );
 }

@@ -19,3 +19,4 @@ export const smsLimiter = limiter(60, 15, "Muitos códigos pedidos. Tente de nov
 export const mailLimiter = limiter(60, 10, "Muitos pedidos de troca de senha. Tente de novo mais tarde.");
 export const uploadLimiter = limiter(60, 150, "Muitas fotos enviadas. Espere um pouco.");
 export const apiLimiter = limiter(1, 600, "Muitas requisições. Espere um pouco.");
+export const geoLimiter = limiter(1, 120, "Muitas buscas de endereço. Espere um pouco.");

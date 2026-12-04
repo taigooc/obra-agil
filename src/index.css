@@ -883,6 +883,9 @@ a {
   font-family: var(--font-apple);
   background: #f2efe9;
 }
+.maplibregl-map {
+  font-family: var(--font-apple);
+}
 .leaflet-control-attribution {
   font-size: 10px;
   border-radius: 8px 0 0 0;

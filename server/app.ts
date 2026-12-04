@@ -13,11 +13,12 @@ import { authRoutes } from "./routes/auth.ts";
 import { businessRoutes } from "./routes/business.ts";
 import { catalogRoutes } from "./routes/catalog.ts";
 import { exploreRoutes } from "./routes/explore.ts";
+import { geoRoutes } from "./routes/geo.ts";
 import { meRoutes } from "./routes/me.ts";
 import { metaRoutes } from "./routes/meta.ts";
 import { orderRoutes } from "./routes/orders.ts";
 import { paymentRoutes, testRoutes } from "./routes/payments.ts";
-import { uploadRoutes, uploadsDir } from "./routes/uploads.ts";
+import { sendStoredUpload, uploadRoutes, uploadsDir } from "./routes/uploads.ts";
 import { apiHome } from "./pages/api-home.ts";
 import { fakeGateway } from "./services/payments.ts";
 
@@ -26,6 +27,7 @@ export const routes: AnyRoute[] = [
   ...authRoutes,
   ...meRoutes,
   ...exploreRoutes,
+  ...geoRoutes,
   ...catalogRoutes,
   ...businessRoutes,
   ...orderRoutes,
@@ -84,8 +86,9 @@ export function createApp() {
             directives: {
               "script-src": ["'self'", "https://sdk.mercadopago.com", ...mercadoPagoHosts],
               "frame-src": ["'self'", ...mercadoPagoHosts],
-              "connect-src": ["'self'", "https://api.mercadopago.com", "https://nominatim.openstreetmap.org", ...mercadoPagoHosts],
-              "img-src": ["'self'", "data:", "blob:", "https://tile.openstreetmap.org", ...mercadoPagoHosts],
+              "connect-src": ["'self'", "https://api.mercadopago.com", "https://tiles.openfreemap.org", ...mercadoPagoHosts],
+              "img-src": ["'self'", "data:", "blob:", "https://tiles.openfreemap.org", ...mercadoPagoHosts],
+              "worker-src": ["'self'", "blob:"],
               "style-src": ["'self'", "'unsafe-inline'"],
               "font-src": ["'self'", "data:"],
             },
@@ -108,7 +111,17 @@ export function createApp() {
   api.use((_req, _res, next) => next(notFound("Rota da API não encontrada.")));
   app.use("/api", api);
 
-  app.use("/uploads", express.static(uploadsDir, { immutable: true, maxAge: "365d", index: false, fallthrough: false }));
+  app.use("/uploads", express.static(uploadsDir, { immutable: true, maxAge: "365d", index: false, fallthrough: true }));
+  app.get("/uploads/:file", (req, res, next) => {
+    void sendStoredUpload(String(req.params.file))
+      .then((body) => {
+        if (!body) return next(notFound("Foto não encontrada."));
+        res.setHeader("Content-Type", "image/webp");
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        res.end(body);
+      })
+      .catch(next);
+  });
 
   const dist = join(import.meta.dirname, "..", "dist");
   const serveWeb = process.env.RAILWAY_SERVICE_NAME !== "api";

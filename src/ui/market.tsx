@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { departments } from "../lib/catalog.ts";
 import { brlShort } from "../lib/format.ts";
-import type { Listing } from "../lib/store.ts";
+import type { CatalogTemplate, Listing } from "../lib/store.ts";
 import type { Business } from "../lib/types.ts";
 import { priceUnitLabel } from "./cards.tsx";
 import { Avatar, Img } from "./controls.tsx";
@@ -25,7 +25,7 @@ export function CategoryRail({
   children?: ReactNode;
 }) {
   return (
-    <aside className="sticky top-3 text-[13px] leading-5">
+    <aside className="sticky top-3 max-h-[calc(100dvh-7rem)] overflow-y-auto text-[13px] leading-5">
       <p className="mb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Categorias</p>
       <RailButton selected={selected === "all"} onClick={() => onSelect("all")}>
         Tudo
@@ -93,6 +93,33 @@ export function ProductGrid({ listings, onOpen }: { listings: Listing[]; onOpen:
             <span className="text-[11px] text-muted-foreground">{priceUnitLabel(listing.item)}</span>
             <span className="line-clamp-2 min-h-8 text-[13px] leading-4">{listing.item.name}</span>
             <span className="truncate text-[11px] text-muted-foreground">{listing.business.name}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function CatalogGrid({ templates, selectedId, onOpen }: { templates: CatalogTemplate[]; selectedId?: string; onOpen: (template: CatalogTemplate) => void }) {
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-3 xl:grid-cols-4 2xl:grid-cols-5">
+      {templates.map((template) => (
+        <button
+          key={template.id}
+          type="button"
+          aria-pressed={selectedId === template.id}
+          onClick={() => onOpen(template)}
+          className={`flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-white text-left hover:border-primary/40 ${selectedId === template.id ? "border-primary" : "border-black/8"}`}
+        >
+          {template.image ? (
+            <Img src={template.image} alt="" fit="contain" className="aspect-[4/3] bg-white" />
+          ) : (
+            <span className="grid aspect-[4/3] place-items-center bg-[#f4f4f5] px-2 text-center text-[11px] font-semibold text-muted-foreground">Sem foto</span>
+          )}
+          <span className="flex flex-col gap-0.5 p-2">
+            <span className="text-[11px] font-semibold text-primary">{template.kind === "service" ? "Serviço" : "Aluguel"} · catálogo</span>
+            <span className="line-clamp-2 min-h-8 text-[13px] leading-4">{template.name}</span>
+            <span className="truncate text-[11px] text-muted-foreground">{template.category}</span>
           </span>
         </button>
       ))}

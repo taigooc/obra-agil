@@ -237,6 +237,16 @@ export function originOf(db: State, account: Account): Address {
 export type Nearby = { business: Business; km: number };
 export type Listing = { item: Item; business: Business; km: number };
 
+export type CatalogTemplate = {
+  id: string;
+  name: string;
+  description: string;
+  image: string | null;
+  categoryId: string;
+  category: string;
+  kind: "product" | "service";
+};
+
 export function nearbyKey(origin: LatLng) {
   return `nearby:${origin.lat.toFixed(4)},${origin.lng.toFixed(4)}`;
 }
@@ -724,14 +734,14 @@ export const actions = {
     return api.post(`/service-requests/${id}/accept`, {});
   },
 
-  async catalog(params: { q?: string; kind?: "product" | "service" }) {
+  async catalog(params: { q?: string; kind?: "product" | "service"; category?: string; categories?: string[]; limit?: number }) {
     const query = new URLSearchParams();
     if (params.q?.trim()) query.set("q", params.q.trim());
     if (params.kind) query.set("kind", params.kind);
-    query.set("limit", "20");
-    return api.get<{ templates: { id: string; name: string; description: string; image: string | null; categoryId: string; category: string; kind: "product" | "service" }[] }>(
-      `/catalog/templates?${query}`,
-    );
+    if (params.categories?.length) query.set("categories", params.categories.join(","));
+    else if (params.category) query.set("category", params.category);
+    query.set("limit", String(params.limit ?? 20));
+    return api.get<{ templates: CatalogTemplate[] }>(`/catalog/templates?${query}`);
   },
 
   async loadBusiness(id: string) {

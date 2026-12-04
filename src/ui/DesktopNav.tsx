@@ -32,12 +32,12 @@ export function DesktopNav({
 
   if (!saas) {
     return (
-      <header className="z-40 hidden h-14 shrink-0 items-center gap-4 border-b border-black/8 bg-[#fafaf9]/90 px-5 backdrop-blur-md lg:flex">
+      <header className="z-40 hidden h-14 min-w-0 shrink-0 items-center gap-2 border-b border-black/8 bg-[#fafaf9]/90 px-3 backdrop-blur-md lg:flex xl:gap-4 xl:px-5">
         <button type="button" onClick={() => nav.switchTab("explore")} className="flex shrink-0 cursor-pointer items-center gap-2.5" aria-label="Início">
           <img src="/img/logo-mark.png?v=10" alt="" className="size-8 rounded-[9px] object-cover" />
-          <span className="text-[18px] font-bold tracking-[-0.04em]">Obi Ágil</span>
+          <span className="hidden text-[18px] font-bold tracking-[-0.04em] xl:inline">Obi Ágil</span>
         </button>
-        <nav aria-label="Seções" className="flex items-center gap-5 text-[15px] font-semibold text-[#737373]">
+        <nav aria-label="Seções" className="flex min-w-0 items-center gap-3 text-[14px] font-semibold text-[#737373] xl:gap-5 xl:text-[15px]">
           {tabs
             .filter((item) => item.nav !== false && !item.brand && (!item.auth || !isGuest(me)))
             .map((item) => {
@@ -62,7 +62,7 @@ export function DesktopNav({
             if (route.name === "location") return;
             nav.push("location");
           }}
-          className="ml-auto flex max-w-[280px] cursor-pointer items-center gap-2 text-left"
+          className="ml-auto flex min-w-0 max-w-[140px] cursor-pointer items-center gap-2 text-left xl:max-w-[280px]"
         >
           <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="truncate text-[15px] font-semibold">{origin.label}</span>
@@ -100,7 +100,7 @@ export function DesktopNav({
             className="flex h-[42px] cursor-pointer items-center gap-2 rounded-full px-3 text-[15px] font-semibold hover:bg-black/5"
           >
             <Avatar name={me.name} src={me.photo} size={28} />
-            {firstName(me.name)}
+            <span className="hidden xl:inline">{firstName(me.name)}</span>
           </button>
         )}
       </header>

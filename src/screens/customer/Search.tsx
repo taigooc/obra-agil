@@ -1,13 +1,24 @@
 import { useEffect, useState } from "react";
 import { categoryLabel, departmentOf, departments } from "../../lib/catalog.ts";
 import { useNav } from "../../lib/nav.tsx";
-import { actions, originOf, useDB, useMe, type Listing } from "../../lib/store.ts";
+import { actions, originOf, useDB, useMe, type CatalogTemplate, type Listing } from "../../lib/store.ts";
 import { ListingRow } from "../../ui/cards.tsx";
 import { Button, Chip, EmptyState, Group, SearchField, Segmented } from "../../ui/controls.tsx";
-import { CategoryRail, FilterBlock, MarketColumns, ProductGrid, StoreStrip } from "../../ui/market.tsx";
+import { CatalogGrid, CategoryRail, FilterBlock, MarketColumns, ProductGrid, StoreStrip } from "../../ui/market.tsx";
 import { Page } from "../../ui/Page.tsx";
 
 type Sort = "near" | "price" | "rating";
+
+function CatalogNote({ template }: { template: CatalogTemplate }) {
+  return (
+    <div className="mt-4 rounded-lg border border-black/8 bg-white p-3">
+      <p className="text-[15px] font-semibold">{template.name}</p>
+      <p className="text-[12px] text-muted-foreground">{template.category} · {template.kind === "service" ? "serviço" : "aluguel"}</p>
+      {template.description && !/ajuste o preço/i.test(template.description) ? <p className="mt-2 text-[13px] leading-5">{template.description}</p> : null}
+      <p className="mt-2 text-[12px] leading-5 text-muted-foreground">Este item está no catálogo. Ele fica disponível para alugar ou contratar quando uma loja publica o anúncio.</p>
+    </div>
+  );
+}
 
 export function SearchScreen({ category, query: initialQuery = "" }: { category?: string; query?: string }) {
   const db = useDB();
@@ -20,6 +31,8 @@ export function SearchScreen({ category, query: initialQuery = "" }: { category?
   const [sort, setSort] = useState<Sort>("near");
   const [kind, setKind] = useState<"all" | "product" | "service">("all");
   const [results, setResults] = useState<Listing[] | null>(null);
+  const [templates, setTemplates] = useState<CatalogTemplate[] | null>(null);
+  const [picked, setPicked] = useState<CatalogTemplate | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const origin = originOf(db, me);
@@ -30,19 +43,20 @@ export function SearchScreen({ category, query: initialQuery = "" }: { category?
       async () => {
         try {
           const group = departmentOf(selected);
-          const found = await actions.search(
-            origin,
-            {
-              q: query,
-              category: group ? undefined : exact,
-              categories: group?.categories,
-              kind: kind === "all" ? undefined : kind,
-              sort,
-            },
-            controller.signal,
-          );
+          const filters = {
+            q: query,
+            category: group ? undefined : exact,
+            categories: group?.categories,
+            kind: kind === "all" ? undefined : kind,
+          };
+          const [found, catalog] = await Promise.all([
+            actions.search(origin, { ...filters, sort }, controller.signal),
+            actions.catalog({ ...filters, limit: 48 }).catch(() => ({ templates: [] })),
+          ]);
           if (controller.signal.aborted) return;
           setResults(found.sort((a, b) => Number(b.item.available) - Number(a.item.available)));
+          setTemplates(catalog.templates);
+          setPicked((current) => (current && catalog.templates.some((item) => item.id === current.id) ? current : null));
           setFailed(false);
         } catch {
           if (!controller.signal.aborted) setFailed(true);
@@ -55,6 +69,10 @@ export function SearchScreen({ category, query: initialQuery = "" }: { category?
       window.clearTimeout(timer);
     };
   }, [query, selected, exact, sort, kind, origin.lat, origin.lng, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openTemplate = (template: CatalogTemplate) => {
+    setPicked((current) => (current?.id === template.id ? null : template));
+  };
 
   const browsing = !query.trim() && selected === "all" && !exact;
   const title = departmentOf(selected)?.label ?? (exact ? categoryLabel(exact) : "Resultados");
@@ -121,7 +139,8 @@ export function SearchScreen({ category, query: initialQuery = "" }: { category?
         <div className="flex items-baseline justify-between gap-3">
           <h1 className="text-[20px] leading-6 font-bold tracking-[-0.02em]">{title}</h1>
           <p className="text-[12px] text-muted-foreground">
-            {results ? `${results.length} ${results.length === 1 ? "resultado" : "resultados"}` : "Buscando"} · {origin.label}
+            {results ? `${results.length} ${results.length === 1 ? "anúncio" : "anúncios"}` : "Buscando"}
+            {templates ? ` · ${templates.length} no catálogo` : ""} · {origin.label}
           </p>
         </div>
         <form
@@ -150,8 +169,15 @@ export function SearchScreen({ category, query: initialQuery = "" }: { category?
         ) : results.length ? (
           <ProductGrid listings={results} onOpen={openItem} />
         ) : (
-          <p className="mt-6 text-[13px] text-muted-foreground">Nenhum anúncio com esses filtros.</p>
+          <p className="mt-6 text-[13px] text-muted-foreground">Nenhum anúncio publicado com esses filtros.</p>
         )}
+        {picked ? <CatalogNote template={picked} /> : null}
+        {templates?.length ? (
+          <>
+            <h2 className="mt-6 text-[15px] font-bold">Catálogo</h2>
+            <CatalogGrid templates={templates} selectedId={picked?.id} onOpen={openTemplate} />
+          </>
+        ) : null}
       </MarketColumns>
       <div className="lg:hidden">
       <SearchField value={query} onChange={setQuery} placeholder="Betoneira, encanador, vestido…" autoFocus={!category} onSubmit={remember} />
@@ -225,25 +251,43 @@ export function SearchScreen({ category, query: initialQuery = "" }: { category?
             <div key={i} className="h-[86px] rounded-[22px] shimmer" />
           ))}
         </div>
-      ) : results.length ? (
-        <>
-          <Group className="mt-4" footer={`${results.length} ${results.length === 1 ? "resultado" : "resultados"} perto de ${origin.label}`}>
-            {results.map((l) => (
-              <ListingRow
-                key={l.item.id}
-                item={l.item}
-                business={l.business}
-                km={l.km}
-                onClick={() => {
-                  remember();
-                  nav.push("item", { id: l.item.id });
-                }}
-              />
-            ))}
-          </Group>
-        </>
-      ) : (
+      ) : !results.length && !templates?.length ? (
         <EmptyState mood="think" title="Não achei nada" text={browsing ? "Ainda não há anúncios perto desse endereço." : "Tente outro nome, outro tipo ou outra categoria."} />
+      ) : (
+        <>
+          {results.length ? (
+            <Group className="mt-4" footer={`${results.length} ${results.length === 1 ? "anúncio" : "anúncios"} perto de ${origin.label}`}>
+              {results.map((l) => (
+                <ListingRow
+                  key={l.item.id}
+                  item={l.item}
+                  business={l.business}
+                  km={l.km}
+                  onClick={() => {
+                    remember();
+                    nav.push("item", { id: l.item.id });
+                  }}
+                />
+              ))}
+            </Group>
+          ) : (
+            <p className="mt-4 text-[13px] text-muted-foreground">Nenhum anúncio publicado com esses filtros.</p>
+          )}
+          {picked ? <CatalogNote template={picked} /> : null}
+          {templates?.length ? (
+            <Group className="mt-4" title="Catálogo" footer="Uma loja publica o anúncio para alugar ou contratar.">
+              {templates.map((template) => (
+                <button key={template.id} type="button" onClick={() => openTemplate(template)} className="flex w-full cursor-pointer items-center gap-3 border-b border-separator px-4 py-3 text-left last:border-b-0">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-semibold text-primary">{template.kind === "service" ? "Serviço" : "Aluguel"}</span>
+                    <span className="block type-subhead">{template.name}</span>
+                    <span className="block truncate type-footnote text-muted-foreground">{template.category}{template.image ? "" : " · sem foto"}</span>
+                  </span>
+                </button>
+              ))}
+            </Group>
+          ) : null}
+        </>
       )}
       </div>
     </Page>

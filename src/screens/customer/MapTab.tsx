@@ -60,7 +60,7 @@ export function MapTab() {
           <button
             type="button"
             onClick={() => nav.push("business", { id: picked.business.id })}
-            className="w-full cursor-pointer overflow-hidden rounded-2xl border border-black/8 bg-white text-left shadow-lg"
+            className="max-h-[calc(100dvh-7rem)] w-full cursor-pointer overflow-y-auto rounded-2xl border border-black/8 bg-white text-left shadow-lg"
           >
             <Img src={picked.business.cover} alt="" className="aspect-[16/7] w-full" />
             <span className="block p-3">

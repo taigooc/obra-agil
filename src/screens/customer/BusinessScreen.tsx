@@ -129,8 +129,8 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
         </>
       }
     >
-      <div className="hidden lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pt-4">
-        <aside className="sticky top-3 text-[13px] leading-5">
+      <div className="hidden lg:grid lg:grid-cols-[minmax(180px,210px)_minmax(0,1fr)] lg:items-start lg:gap-5 lg:pt-4 xl:gap-8">
+        <aside className="sticky top-3 max-h-[calc(100dvh-7rem)] overflow-y-auto text-[13px] leading-5">
           <div className="flex items-center gap-2">
             <BizLogo business={business} size={40} />
             <div className="min-w-0">
@@ -173,7 +173,7 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
         <div className="min-w-0">
           {tab === "items" ? (
             <>
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div>
                   <h1 className="text-[22px] leading-7 font-bold tracking-[-0.02em]">{business.name}</h1>
                   <p className="text-[13px] text-muted-foreground">{visible.length} {visible.length === 1 ? "anúncio" : "anúncios"}</p>
@@ -188,7 +188,7 @@ export function BusinessScreen({ id, initialTab = "items" }: { id: string; initi
                 </label>
               </div>
               {visible.length ? (
-                <div className="mt-3 grid grid-cols-3 gap-3 xl:grid-cols-4 2xl:grid-cols-5">
+                <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-5">
                   {visible.map((item) => (
                     <button key={item.id} type="button" onClick={() => nav.push("item", { id: item.id })} className="flex cursor-pointer flex-col overflow-hidden rounded-lg border border-black/8 bg-white text-left hover:border-primary/40">
                       <Img src={item.image} alt="" className="aspect-square" />

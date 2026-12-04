@@ -52,13 +52,18 @@ export const catalogRoutes = [
     path: "/catalog/templates",
     tag: "Explore",
     summary: "Modelos para montar a vitrine",
-    description: "Modelos da Obi Ágil. Eles não aparecem no marketplace até alguém publicar um anúncio.",
+    description: "Modelos da Obi Ágil. A busca do marketplace lista estes modelos; alugar ou contratar só existe quando uma loja publica o anúncio.",
     auth: "none",
     query: z.object({
       kind: Kind.optional(),
       category: z.string().max(48).optional(),
+      categories: z
+        .string()
+        .max(2000)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/)
+        .optional(),
       q: z.string().trim().max(60).optional(),
-      limit: z.coerce.number().int().min(1).max(40).default(20),
+      limit: z.coerce.number().int().min(1).max(60).default(20),
       offset: z.coerce.number().int().min(0).default(0),
     }),
     responses: { 200: { description: "Modelos ativos" } },
@@ -80,9 +85,10 @@ export const catalogRoutes = [
             and ($1::text is null or c.kind = $1)
             and ($2::text is null or t.category_id = $2)
             and ($3::text is null or t.search like '%' || $3 || '%' or c.search like '%' || $3 || '%')
-          order by t.name
+            and ($6::text[] is null or t.category_id = any($6::text[]))
+          order by (t.image_url is null), t.name
           limit $4 offset $5`,
-        [query.kind ?? null, query.category ?? null, term, query.limit, query.offset],
+        [query.kind ?? null, query.category ?? null, term, query.limit, query.offset, query.categories?.split(",") ?? null],
       );
       return {
         templates: rows.map((row) => ({

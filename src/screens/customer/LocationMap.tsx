@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LocateFixed, MapPin, X } from "lucide-react";
+import { LocateFixed, MapPin } from "lucide-react";
 import { currentPosition, reverseGeocode, searchPlaces, type Address, type LatLng } from "../../lib/geo.ts";
 import { useNav, usePageState } from "../../lib/nav.tsx";
 import { originOf, useDB, useMe } from "../../lib/store.ts";
@@ -103,15 +103,15 @@ export function LocationMap() {
       <MapView ref={mapRef} center={origin} onOrigin={previewOrigin} zoom={15} label="Mapa para escolher o endereço" className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 lg:px-5" style={{ paddingTop: "calc(var(--safe-top) + 10px)" }}>
         <div className="pointer-events-auto flex items-center gap-2">
-          <button type="button" onClick={() => nav.pop()} aria-label="Fechar" className="glass grid size-10 shrink-0 cursor-pointer place-items-center rounded-full">
-            <X className="size-4" aria-hidden="true" />
+          <button type="button" onClick={() => nav.pop()} className="glass inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">
+            {"< voltar"}
           </button>
           <p className="glass inline-flex h-10 min-w-0 items-center gap-2 rounded-full px-3">
             <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span className="truncate text-[14px] font-semibold">{origin.label}</span>
           </p>
         </div>
-        <form onSubmit={(event) => void searchAddress(event)} className="pointer-events-auto mt-2 w-full max-w-md rounded-2xl border border-black/8 bg-white p-3 shadow-lg">
+        <form onSubmit={(event) => void searchAddress(event)} className="pointer-events-auto mt-2 max-h-[calc(100dvh-5.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-black/8 bg-white p-3 shadow-lg">
           <div className="grid grid-cols-2 gap-2">
             <label className="col-span-2 text-[12px] font-semibold text-muted-foreground">
               CEP

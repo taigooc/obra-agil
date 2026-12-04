@@ -473,6 +473,18 @@ function daySpan(from: string, to: string) {
   return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000);
 }
 
+/** Left-pointing arrow. The return day mirrors it. */
+const PICKUP_ARROW =
+  "M17 3.5H36C41 3.5 44.5 6.6 44.5 11V21C44.5 25.4 41 28.5 36 28.5H17C15.2 28.5 13.8 27.6 12.6 26L5.4 17.8C4.2 16.4 4.2 15.6 5.4 14.2L12.6 6C13.8 4.4 15.2 3.5 17 3.5Z";
+
+function DayArrow({ direction }: { direction: "start" | "end" }) {
+  return (
+    <svg viewBox="0 0 48 32" preserveAspectRatio="xMidYMid meet" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" style={{ filter: "drop-shadow(0 1px 1.5px rgb(10 102 224 / 0.28))" }}>
+      <path d={PICKUP_ARROW} className="fill-primary" transform={direction === "end" ? "translate(48 0) scale(-1 1)" : undefined} />
+    </svg>
+  );
+}
+
 function PickupCalendar({ start, days, onChange, compact = false }: { start: string; days: number; onChange: (start: string, days: number) => void; compact?: boolean }) {
   const today = isoDay(new Date());
   const selected = parseDay(start);
@@ -530,13 +542,18 @@ function PickupCalendar({ start, days, onChange, compact = false }: { start: str
             ))}
             {dates.map((day) => {
               const past = day < today;
-              const edge = day === start || (showRange && day === returnDay);
+              const isStart = day === start;
+              const isEnd = showRange && day === returnDay;
               const between = showRange && day > start && day < returnDay;
+              const mark = isStart && isEnd ? "both" : isStart ? "start" : isEnd ? "end" : null;
+              const number = Number(day.slice(-2));
               return (
                 <button
                   key={day}
                   type="button"
                   disabled={past}
+                  aria-label={mark === "start" ? `Retirada, dia ${number}` : mark === "end" ? `Entrega, dia ${number}` : undefined}
+                  aria-pressed={mark ? true : undefined}
                   onClick={() => {
                     if (!awaitingReturn || day <= start) {
                       onChange(day, 1);
@@ -546,9 +563,10 @@ function PickupCalendar({ start, days, onChange, compact = false }: { start: str
                     onChange(start, Math.min(30, Math.max(1, daySpan(start, day))));
                     setAwaitingReturn(false);
                   }}
-                  className={`grid cursor-pointer place-items-center rounded-md font-semibold disabled:cursor-default disabled:text-muted-foreground/40 ${compact ? "h-[27px] text-[12px]" : "h-9 text-[13px]"} ${edge ? "bg-primary text-white" : between ? "bg-tint text-primary" : "hover:bg-[#f4f4f5]"}`}
+                  className={`relative grid cursor-pointer place-items-center rounded-md font-semibold disabled:cursor-default disabled:text-muted-foreground/40 ${compact ? "h-[27px] text-[12px]" : "h-9 text-[13px]"} ${mark === "both" ? "bg-primary text-white" : mark ? "text-white" : between ? "bg-tint text-primary" : "hover:bg-[#f4f4f5]"}`}
                 >
-                  {Number(day.slice(-2))}
+                  {mark === "start" || mark === "end" ? <DayArrow direction={mark} /> : null}
+                  <span className={`relative ${mark === "start" ? "translate-x-1" : mark === "end" ? "-translate-x-1" : ""}`}>{number}</span>
                 </button>
               );
             })}
@@ -738,7 +756,7 @@ export function ItemScreen({ id }: { id: string }) {
             </GlassButton>
           </span>
         </div>
-        <div className="mt-3 grid grid-cols-[300px_minmax(0,1fr)_320px] items-start gap-6">
+        <div className="mt-3 grid grid-cols-[minmax(180px,300px)_minmax(0,1fr)_minmax(220px,320px)] items-start gap-4 xl:gap-6">
           <div className="rounded-xl border border-black/8 bg-white p-3">
             <Img src={item.image} alt={item.name} fit="contain" className="aspect-square w-full bg-white" />
           </div>
@@ -852,7 +870,7 @@ export function ItemScreen({ id }: { id: string }) {
         {related.length ? (
           <section className="mt-8 border-t border-black/8 pt-5">
             <h2 className="text-[18px] font-bold">Outros itens desta loja</h2>
-            <div className="mt-3 grid grid-cols-4 gap-3 xl:grid-cols-5">
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {related.map((other) => (
                 <button key={other.id} type="button" onClick={() => nav.push("item", { id: other.id })} className="cursor-pointer overflow-hidden rounded-lg border border-black/8 bg-white text-left hover:border-primary/40">
                   <Img src={other.image} alt="" fit="contain" className="aspect-square bg-white" />

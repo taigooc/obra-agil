@@ -30,7 +30,8 @@ export function Page({ title, actions, hero, largeTitle = true, bottomBar, child
   const isRoot = depth === 0;
   const back = onBack ?? (isRoot || !nav ? undefined : nav.pop);
   const showBack = Boolean(back) && !desktop;
-  const headerHidden = desktop && (!desktopHeader || (Boolean(back) && !actions));
+  const showDesktopBack = Boolean(back) && desktop;
+  const headerHidden = desktop && !showDesktopBack && !desktopHeader;
   const overlay = !desktop && (isRoot || Boolean(hero));
   const barHeight = headerHidden ? 0 : desktop ? 44 : isRoot && !hero ? 64 : 56;
   const showLarge = largeTitle && !hero && !desktop;
@@ -82,6 +83,11 @@ export function Page({ title, actions, hero, largeTitle = true, bottomBar, child
                 <ChevronLeft strokeWidth={2.4} aria-hidden="true" />
               </GlassButton>
             </span>
+          ) : null}
+          {showDesktopBack ? (
+            <button type="button" onClick={() => back?.()} className="glass pointer-events-auto inline-flex h-9 items-center rounded-full px-3 text-[13px] font-semibold">
+              {"< voltar"}
+            </button>
           ) : null}
           <p
             aria-hidden={!inlineTitleVisible}
